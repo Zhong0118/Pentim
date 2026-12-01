@@ -1,0 +1,717 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pentim · 叠迹 — 基础风格样板</title>
+<style>
+/* Pentim · 叠迹 — A+B 融合基础风格令牌（浅色 / 深色全令牌化） */
+:root{
+  color-scheme:light;
+  --chrome:#F3F2EE;
+  --sidebar:#F6F5F2;
+  --surface:#FCFBFA;
+  --surface-elev:#FFFFFF;
+  --surface-sub:#F8F7F4;
+  --surface-hover:rgba(30,31,34,.048);
+  --surface-active:rgba(30,31,34,.08);
+  --border:#E2E0D9;
+  --border-soft:#ECEAE4;
+  --text:#1E1F22;
+  --text-2:#52545C;
+  --text-3:#646670;
+  --blue:#376BF0;
+  --blue-btn:#376BF0;
+  --blue-ink:#2350C6;
+  --blue-tint:rgba(55,107,240,.085);
+  --blue-ring:rgba(55,107,240,.30);
+  --add-bg:#EDF7F0;
+  --add-hl:#C5E7CF;
+  --add-ink:#186238;
+  --add-hl-ink:#0F4425;
+  --add-ln:#336246;
+  --del-bg:#FBF0F0;
+  --del-hl:#F4C5C8;
+  --del-ink:#A92B37;
+  --del-hl-ink:#721A22;
+  --del-ln:#8C3A42;
+  --mod-bg:#ECEEF3;
+  --mod-ink:#4B556C;
+  --warn-bg:#FCF3E3;
+  --warn-hl:#E7C893;
+  --warn-ink:#8F5000;
+  --stripe-a:#FAF9F6;
+  --stripe-b:#F0EFEA;
+  --kbd-bg:#E6E4DD;
+  --seg-bg:#E6E4DD;
+  --prog-bg:#E1DFD8;
+  --prog-ok:#2A8250;
+  --prog-doubt:#C47C16;
+  --btn-disabled-bg:#D8DBE2;
+  --btn-disabled-ink:#4B4F5B;
+  --canvas-bg:#EFEEE9;
+  --canvas-check:#E6E4DC;
+  --shadow-sm:0 1px 2px rgba(24,25,28,.07);
+  --px-back:#C9C7BF;
+  --px-front:#FCFBFA;
+  --px-line:#D7D5CE;
+  --px-blue:#376BF0;
+  --px-add:#2A8250;
+  --px-del:#C6424E;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Helvetica Neue",sans-serif;
+  --mono:"SF Mono",ui-monospace,Menlo,monospace;
+  --dur:160ms;
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+
+[data-theme="dark"]{
+  color-scheme:dark;
+  --chrome:#202124;
+  --sidebar:#1B1C1F;
+  --surface:#16171A;
+  --surface-elev:#26282E;
+  --surface-sub:#1D1F23;
+  --surface-hover:rgba(255,255,255,.06);
+  --surface-active:rgba(255,255,255,.10);
+  --border:#31333A;
+  --border-soft:#25272D;
+  --text:#ECECEF;
+  --text-2:#B5B8C2;
+  --text-3:#9397A4;
+  --blue:#4C7EF5;
+  --blue-btn:#3466E8;
+  --blue-ink:#85ABFF;
+  --blue-tint:rgba(76,126,245,.16);
+  --blue-ring:rgba(76,126,245,.42);
+  --add-bg:#15241B;
+  --add-hl:#214530;
+  --add-ink:#6DD196;
+  --add-hl-ink:#C1F5D6;
+  --add-ln:#6CB389;
+  --del-bg:#281719;
+  --del-hl:#4F2328;
+  --del-ink:#F2848E;
+  --del-hl-ink:#FFD2D6;
+  --del-ln:#D67D86;
+  --mod-bg:#262934;
+  --mod-ink:#A8B3CB;
+  --warn-bg:#2B2214;
+  --warn-hl:#5D451F;
+  --warn-ink:#F0B860;
+  --stripe-a:#18191D;
+  --stripe-b:#202228;
+  --kbd-bg:#2C2E35;
+  --seg-bg:#2A2C33;
+  --prog-bg:#2D3038;
+  --prog-ok:#3FA66B;
+  --prog-doubt:#DA9632;
+  --btn-disabled-bg:#2B2D35;
+  --btn-disabled-ink:#9397A4;
+  --canvas-bg:#191A1E;
+  --canvas-check:#22242A;
+  --shadow-sm:0 1px 2px rgba(0,0,0,.30);
+  --px-back:#3A3D46;
+  --px-front:#25272C;
+  --px-line:#4B4F5B;
+  --px-blue:#4C7EF5;
+  --px-add:#5BC385;
+  --px-del:#EA717C;
+}
+
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden}
+body{
+  font-family:var(--font);
+  color:var(--text);
+  background:var(--chrome);
+  -webkit-font-smoothing:antialiased;
+  display:flex;
+  flex-direction:column;
+}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:inherit}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:5px}
+svg.i{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+kbd{font-family:var(--mono);font-size:11px;padding:1px 5px;border-radius:3px;background:var(--kbd-bg);color:var(--text-2)}
+
+/* 48px 统一顶栏 */
+.toolbar{
+  height:48px;
+  flex:none;
+  display:grid;
+  grid-template-columns:1fr auto 1fr;
+  align-items:center;
+  padding:0 14px;
+  background:var(--chrome);
+  border-bottom:1px solid var(--border);
+}
+.tb-left{display:flex;align-items:center;gap:11px;min-width:0}
+.lights{display:flex;gap:8px;padding-left:2px}
+.lights i{width:12px;height:12px;border-radius:50%;background:#FF5F57;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.16)}
+.lights i:nth-child(2){background:#FEBC2E}
+.lights i:nth-child(3){background:#28C840}
+.brand{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--text);white-space:nowrap}
+.brand-mark{width:16px;height:16px;flex:none}
+.tb-sep{width:1px;height:14px;background:var(--border);flex:none}
+.fmt-tag{
+  font-family:var(--mono);
+  font-size:11px;
+  color:var(--text-2);
+  background:var(--seg-bg);
+  padding:2px 6px;
+  border-radius:4px;
+  white-space:nowrap;
+}
+.tb-btn{
+  height:28px;
+  padding:0 9px;
+  border-radius:6px;
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  font-size:12.5px;
+  color:var(--text-2);
+  white-space:nowrap;
+  transition:background var(--dur) var(--ease),transform 120ms var(--ease);
+}
+.tb-btn:hover{background:var(--surface-hover);color:var(--text)}
+.tb-btn:active{transform:scale(.97)}
+.tb-btn.active{background:var(--blue-tint);color:var(--blue-ink)}
+.tb-btn.icon{padding:0;width:28px;justify-content:center}
+
+.seg{
+  display:inline-flex;
+  padding:2px;
+  border-radius:7px;
+  background:var(--seg-bg);
+  gap:2px;
+}
+.seg span{
+  height:24px;
+  padding:0 12px;
+  border-radius:5px;
+  font-size:12.5px;
+  color:var(--text-2);
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  white-space:nowrap;
+}
+.seg span.on{
+  background:var(--surface-elev);
+  color:var(--text);
+  font-weight:500;
+  box-shadow:var(--shadow-sm);
+}
+
+.tb-right{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.pager{
+  display:inline-flex;
+  align-items:center;
+  height:28px;
+  border-radius:6px;
+  background:var(--surface-elev);
+  box-shadow:inset 0 0 0 1px var(--border);
+  overflow:hidden;
+}
+.pager span{display:inline-grid;place-items:center;height:100%;padding:0 7px;color:var(--text-2)}
+.pager b{
+  font-family:var(--mono);
+  font-size:12px;
+  font-weight:500;
+  font-variant-numeric:tabular-nums;
+  padding:0 8px;
+  border-left:1px solid var(--border-soft);
+  border-right:1px solid var(--border-soft);
+  height:100%;
+  display:inline-flex;
+  align-items:center;
+}
+
+/* 工作区与 38px 版本栏 */
+.workspace{
+  flex:1;
+  min-height:0;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 296px;
+}
+.doc{
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  min-height:0;
+  background:var(--surface);
+}
+.verbar{
+  height:38px;
+  flex:none;
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  background:var(--surface-sub);
+  border-bottom:1px solid var(--border);
+  position:relative;
+}
+.ph{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:0 14px;
+  min-width:0;
+  height:100%;
+  position:relative;
+}
+.ph + .ph{border-left:1px solid var(--border);padding-left:20px}
+.step-corner::after{
+  content:"";
+  position:absolute;
+  top:0;
+  right:0;
+  width:20px;
+  height:11px;
+  border-left:1.5px solid var(--blue);
+  border-bottom:1.5px solid var(--blue);
+  border-bottom-left-radius:4px;
+  background:var(--blue-tint);
+  pointer-events:none;
+}
+.vtag{
+  font-family:var(--mono);
+  font-size:11px;
+  font-weight:600;
+  width:18px;
+  height:18px;
+  border-radius:4px;
+  display:inline-grid;
+  place-items:center;
+  background:var(--mod-bg);
+  color:var(--mod-ink);
+  flex:none;
+}
+.vtag.b{background:var(--blue-tint);color:var(--blue-ink)}
+.ph-name{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+.ph-src{font-size:12px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 2 auto}
+.ph-chev{color:var(--text-3);width:13px;height:13px;flex:none}
+.ver-dots{margin-left:auto;display:flex;align-items:center;gap:4px;padding-right:16px}
+.ver-dots span{
+  font-family:var(--mono);
+  font-size:11px;
+  width:20px;
+  height:20px;
+  border-radius:4px;
+  display:grid;
+  place-items:center;
+  color:var(--text-3);
+}
+.ver-dots span.cur{background:var(--surface-elev);color:var(--blue-ink);box-shadow:inset 0 0 0 1px var(--blue);font-weight:600}
+.swap{
+  position:absolute;
+  left:50%;
+  top:50%;
+  transform:translate(-50%,-50%);
+  width:22px;
+  height:22px;
+  border-radius:5px;
+  background:var(--surface-elev);
+  border:1px solid var(--border);
+  display:grid;
+  place-items:center;
+  color:var(--text-2);
+  z-index:2;
+}
+.swap svg.i{width:12px;height:12px}
+
+/* 温润纸面并排正文 */
+.diff-body{flex:1;min-height:0;overflow:auto;padding:4px 0}
+.row{display:grid;grid-template-columns:1fr 1fr;position:relative}
+.half{
+  display:grid;
+  grid-template-columns:42px 18px minmax(0,1fr);
+  align-items:baseline;
+  min-width:0;
+}
+.half + .half{border-left:1px solid var(--border-soft)}
+.ln{
+  font-family:var(--mono);
+  font-size:11.5px;
+  color:var(--text-3);
+  text-align:right;
+  padding-right:6px;
+  font-variant-numeric:tabular-nums;
+  user-select:none;
+}
+.mk{font-family:var(--mono);font-size:11.5px;text-align:center;user-select:none}
+.tx{font-size:13.5px;line-height:1.62;padding:1.5px 18px 1.5px 2px;min-height:24px;color:var(--text)}
+.tx.h1{font-size:16.5px;font-weight:600;padding-top:3px;padding-bottom:3px}
+.tx.h2{font-size:14px;font-weight:600}
+.md{color:var(--text-3);font-weight:400}
+.half.del{background:var(--del-bg)}.half.del .mk{color:var(--del-ink)}.half.del .ln{color:var(--del-ln)}
+.half.add{background:var(--add-bg)}.half.add .mk{color:var(--add-ink)}.half.add .ln{color:var(--add-ln)}
+.half.empty{background:repeating-linear-gradient(-45deg,var(--stripe-a) 0 5px,var(--stripe-b) 5px 6px)}
+.hl-del{background:var(--del-hl);color:var(--del-hl-ink);border-radius:2px;padding:0 1px;text-decoration:line-through;text-decoration-color:var(--del-ink);text-decoration-thickness:1.5px}
+.hl-add{background:var(--add-hl);color:var(--add-hl-ink);border-radius:2px;padding:0 1px}
+.row.cur::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--blue);z-index:2}
+.row.cur{box-shadow:inset 0 1px 0 var(--blue-ring),inset 0 -1px 0 var(--blue-ring)}
+
+/* 296px 扁平细线检查器 */
+.inspector{
+  background:var(--sidebar);
+  border-left:1px solid var(--border);
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+}
+.ins-head{padding:11px 14px 0;border-bottom:1px solid var(--border);flex:none}
+.ins-top{display:flex;align-items:baseline;gap:8px}
+.ins-top b{font-size:12.5px;font-weight:600}
+.ins-top span{font-size:11.5px;color:var(--text-3);font-variant-numeric:tabular-nums}
+.ins-top .prog-txt{margin-left:auto;color:var(--text-2)}
+.prog-bar{height:2px;background:var(--prog-bg);margin-top:8px;display:flex;overflow:hidden}
+.prog-bar i.ok{background:var(--prog-ok)}
+.prog-bar i.doubt{background:var(--prog-doubt)}
+.ftabs{display:flex;gap:14px;margin-top:9px}
+.ftabs span{
+  font-size:12px;
+  color:var(--text-3);
+  padding:4px 0 8px;
+  border-bottom:2px solid transparent;
+  font-variant-numeric:tabular-nums;
+}
+.ftabs span.on{color:var(--text);font-weight:600;border-bottom-color:var(--blue)}
+
+.ins-list{flex:1;min-height:0;overflow:auto}
+.citem{padding:9px 14px;border-bottom:1px solid var(--border-soft);position:relative}
+.citem.sel{background:var(--surface-elev);border-bottom-color:var(--border)}
+.citem.sel::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2.5px;background:var(--blue)}
+.ci-top{display:flex;align-items:center;gap:6px}
+.sym{
+  font-family:var(--mono);
+  font-size:11px;
+  font-weight:700;
+  width:16px;
+  height:16px;
+  border-radius:3px;
+  display:inline-grid;
+  place-items:center;
+  flex:none;
+}
+.sym.m{background:var(--mod-bg);color:var(--mod-ink)}
+.sym.a{background:var(--add-bg);color:var(--add-ink)}
+.sym.d{background:var(--del-bg);color:var(--del-ink)}
+.ci-kind{font-size:11.5px;font-weight:600;color:var(--text-2)}
+.ci-ln{font-family:var(--mono);font-size:11px;color:var(--text-3)}
+.ci-st{margin-left:auto;font-size:11px;display:inline-flex;align-items:center;gap:3px}
+.ci-st.ok{color:var(--add-ink)}
+.ci-st.doubt{color:var(--warn-ink)}
+.ci-sum{font-size:12.5px;line-height:1.5;color:var(--text);margin-top:4px;padding-left:22px}
+.ci-detail{margin-top:9px;padding:9px 0 2px 22px;border-top:1px solid var(--border-soft)}
+.ci-acts{display:flex;align-items:center;gap:6px}
+.act{
+  height:24px;
+  padding:0 8px;
+  border-radius:5px;
+  font-size:11.5px;
+  color:var(--text-2);
+  background:var(--surface-sub);
+  box-shadow:inset 0 0 0 1px var(--border);
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+}
+.act.warn{background:var(--warn-bg);color:var(--warn-ink);box-shadow:inset 0 0 0 1px var(--warn-hl)}
+.act svg.i{width:12px;height:12px}
+.act.link{margin-left:auto;background:none;box-shadow:none;color:var(--blue-ink);padding:0 4px}
+.ai-box{margin-top:9px;padding-top:8px;border-top:1px solid var(--border-soft)}
+.ai-hd{font-size:11px;color:var(--text-3);display:flex;justify-content:space-between;margin-bottom:5px}
+.ai-p{font-size:12px;line-height:1.58;color:var(--text-2);margin-top:4px}
+.ai-p b{color:var(--text);font-weight:600}
+
+/* 28px 底部状态栏 */
+.statusbar{
+  height:28px;
+  flex:none;
+  display:flex;
+  align-items:center;
+  gap:14px;
+  padding:0 14px;
+  background:var(--chrome);
+  border-top:1px solid var(--border);
+  font-size:11.5px;
+  color:var(--text-3);
+}
+.statusbar .stat{color:var(--text-2);font-variant-numeric:tabular-nums;font-weight:500}
+.statusbar .right-slot{margin-left:auto;display:inline-flex;align-items:center;gap:10px;color:var(--text-2)}
+.theme-toggle{
+  height:20px;
+  padding:0 7px;
+  border-radius:4px;
+  font-size:11px;
+  color:var(--text-2);
+  background:var(--surface-elev);
+  box-shadow:inset 0 0 0 1px var(--border);
+}
+.px-mini{width:16px;height:12px;shape-rendering:crispEdges;flex:none}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{transition-duration:0ms!important;animation-duration:0ms!important}
+}
+</style>
+</head>
+<body>
+  <header class="toolbar">
+    <div class="tb-left">
+      <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 16 16" aria-hidden="true">
+          <rect x="1.5" y="2" width="9" height="10.5" rx="2" fill="var(--px-back)"/>
+          <path d="M5.5 4h5v3h3.5v6a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 4 13V5.5A1.5 1.5 0 0 1 5.5 4Z" fill="var(--px-front)" stroke="var(--blue)" stroke-width="1.3"/>
+        </svg>
+        <span>Pentim · 叠迹</span>
+      </div>
+      <span class="tb-sep"></span>
+      <span class="fmt-tag">Markdown</span>
+      <button class="tb-btn" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg>导入版本</button>
+    </div>
+
+    <div class="seg" role="group" aria-label="视图">
+      <span>总览</span>
+      <span class="on">并排</span>
+      <span>合并校对</span>
+    </div>
+
+    <div class="tb-right">
+      <div class="pager">
+        <span><svg class="i" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></svg></span>
+        <b>3 / 8</b>
+        <span><svg class="i" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+      </div>
+      <button class="tb-btn active icon" type="button" aria-label="审阅边栏"><svg class="i" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></svg></button>
+      <button class="tb-btn icon" type="button" aria-label="设置"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="doc">
+      <div class="verbar">
+        <div class="ph">
+          <span class="vtag">A</span>
+          <span class="ph-name">方案初稿.md</span>
+          <span class="ph-src">本地文件 · 桌面</span>
+          <svg class="i ph-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+        </div>
+        <span class="swap" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg></span>
+        <div class="ph step-corner">
+          <span class="vtag b">B</span>
+          <span class="ph-name">Claude 改写.md</span>
+          <span class="ph-src">粘贴自 Claude</span>
+          <svg class="i ph-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+          <div class="ver-dots" aria-label="同组版本">
+            <span class="cur">B</span>
+            <span>C</span>
+            <span>D</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="diff-body">
+        <div class="row">
+          <div class="half"><div class="ln">1</div><div class="mk"></div><div class="tx h1"><span class="md"># </span>Pentim 产品说明</div></div>
+          <div class="half"><div class="ln">1</div><div class="mk"></div><div class="tx h1"><span class="md"># </span>Pentim 产品说明</div></div>
+        </div>
+        <div class="row">
+          <div class="half"><div class="ln">2</div><div class="mk"></div><div class="tx"></div></div>
+          <div class="half"><div class="ln">2</div><div class="mk"></div><div class="tx"></div></div>
+        </div>
+        <div class="row">
+          <div class="half del"><div class="ln">3</div><div class="mk">−</div><div class="tx">Pentim 是一个<span class="hl-del">给开发者用</span>的文件比较工具。</div></div>
+          <div class="half add"><div class="ln">3</div><div class="mk">+</div><div class="tx">Pentim 是一个 <span class="hl-add">Mac 上</span>的文件<span class="hl-add">与版本</span>比较工具。</div></div>
+        </div>
+        <div class="row">
+          <div class="half"><div class="ln">4</div><div class="mk"></div><div class="tx"></div></div>
+          <div class="half"><div class="ln">4</div><div class="mk"></div><div class="tx"></div></div>
+        </div>
+        <div class="row">
+          <div class="half"><div class="ln">5</div><div class="mk"></div><div class="tx h2"><span class="md">## </span>要解决的问题</div></div>
+          <div class="half"><div class="ln">5</div><div class="mk"></div><div class="tx h2"><span class="md">## </span>要解决的问题</div></div>
+        </div>
+        <div class="row">
+          <div class="half"><div class="ln">6</div><div class="mk"></div><div class="tx"></div></div>
+          <div class="half"><div class="ln">6</div><div class="mk"></div><div class="tx"></div></div>
+        </div>
+        <div class="row">
+          <div class="half del"><div class="ln">7</div><div class="mk">−</div><div class="tx">AI <span class="hl-del">每次都</span>会给出好几个版本，用户很难看出它到底改了哪里。</div></div>
+          <div class="half add"><div class="ln">7</div><div class="mk">+</div><div class="tx">AI <span class="hl-add">一次</span>会给出好几个版本，<span class="hl-add">不同的 AI 给出的答案也不一样，</span>用户很难看出它<span class="hl-add">们</span>到底改了哪里。</div></div>
+        </div>
+        <div class="row">
+          <div class="half"><div class="ln">8</div><div class="mk"></div><div class="tx">把这些版本放在一起，逐处看清变化，是 Pentim 想做好的唯一一件事。</div></div>
+          <div class="half"><div class="ln">8</div><div class="mk"></div><div class="tx">把这些版本放在一起，逐处看清变化，是 Pentim 想做好的唯一一件事。</div></div>
+        </div>
+        <div class="row">
+          <div class="half"><div class="ln">9</div><div class="mk"></div><div class="tx"></div></div>
+          <div class="half"><div class="ln">9</div><div class="mk"></div><div class="tx"></div></div>
+        </div>
+        <div class="row cur">
+          <div class="half del"><div class="ln">10</div><div class="mk">−</div><div class="tx">现有的 diff 工具大多只照顾代码，界面也偏复杂。</div></div>
+          <div class="half empty"><div class="ln"></div><div class="mk"></div><div class="tx"></div></div>
+        </div>
+        <div class="row">
+          <div class="half"><div class="ln">12</div><div class="mk"></div><div class="tx h2"><span class="md">## </span>核心功能</div></div>
+          <div class="half"><div class="ln">10</div><div class="mk"></div><div class="tx h2"><span class="md">## </span>核心功能</div></div>
+        </div>
+        <div class="row">
+          <div class="half"><div class="ln">13</div><div class="mk"></div><div class="tx"></div></div>
+          <div class="half"><div class="ln">11</div><div class="mk"></div><div class="tx"></div></div>
+        </div>
+        <div class="row">
+          <div class="half"><div class="ln">14</div><div class="mk"></div><div class="tx">- 放入两个文件，左右对照显示差异</div></div>
+          <div class="half"><div class="ln">12</div><div class="mk"></div><div class="tx">- 放入两个文件，左右对照显示差异</div></div>
+        </div>
+        <div class="row">
+          <div class="half del"><div class="ln">15</div><div class="mk">−</div><div class="tx">- <span class="hl-del">支持</span>滚动同步</div></div>
+          <div class="half add"><div class="ln">13</div><div class="mk">+</div><div class="tx">- <span class="hl-add">左右</span>滚动同步<span class="hl-add">，差异之间可以快速跳转</span></div></div>
+        </div>
+        <div class="row">
+          <div class="half empty"><div class="ln"></div><div class="mk"></div><div class="tx"></div></div>
+          <div class="half add"><div class="ln">14</div><div class="mk">+</div><div class="tx">- 选中一处变化，让 AI 解释改动的原因</div></div>
+        </div>
+        <div class="row">
+          <div class="half empty"><div class="ln"></div><div class="mk"></div><div class="tx"></div></div>
+          <div class="half add"><div class="ln">15</div><div class="mk">+</div><div class="tx">- 为每处修改标记「认可」或「存疑」</div></div>
+        </div>
+        <div class="row">
+          <div class="half"><div class="ln">16</div><div class="mk"></div><div class="tx">- 保留最近的比较记录，一键重新打开</div></div>
+          <div class="half"><div class="ln">16</div><div class="mk"></div><div class="tx">- 保留最近的比较记录，一键重新打开</div></div>
+        </div>
+        <div class="row">
+          <div class="half"><div class="ln">18</div><div class="mk"></div><div class="tx h2"><span class="md">## </span>支持的格式</div></div>
+          <div class="half"><div class="ln">18</div><div class="mk"></div><div class="tx h2"><span class="md">## </span>支持的格式</div></div>
+        </div>
+        <div class="row">
+          <div class="half del"><div class="ln">20</div><div class="mk">−</div><div class="tx">第一版支持 <span class="hl-del">txt、md</span> 和常见代码文件。</div></div>
+          <div class="half add"><div class="ln">20</div><div class="mk">+</div><div class="tx">第一版支持<span class="hl-add">纯文本、Markdown</span> 和常见代码文件<span class="hl-add">，Word 与 PDF 在后续版本加入</span>。</div></div>
+        </div>
+        <div class="row">
+          <div class="half"><div class="ln">21</div><div class="mk"></div><div class="tx">比较引擎尽量复用成熟的开源实现，Pentim 专注于呈现与判断。</div></div>
+          <div class="half"><div class="ln">21</div><div class="mk"></div><div class="tx">比较引擎尽量复用成熟的开源实现，Pentim 专注于呈现与判断。</div></div>
+        </div>
+        <div class="row">
+          <div class="half"><div class="ln">23</div><div class="mk"></div><div class="tx h2"><span class="md">## </span>设计原则</div></div>
+          <div class="half"><div class="ln">23</div><div class="mk"></div><div class="tx h2"><span class="md">## </span>设计原则</div></div>
+        </div>
+        <div class="row">
+          <div class="half"><div class="ln">25</div><div class="mk"></div><div class="tx">1. 内容区保持清楚，工具栏与侧栏保持克制。</div></div>
+          <div class="half"><div class="ln">25</div><div class="mk"></div><div class="tx">1. 内容区保持清楚，工具栏与侧栏保持克制。</div></div>
+        </div>
+        <div class="row">
+          <div class="half del"><div class="ln">26</div><div class="mk">−</div><div class="tx">2. 新增用绿色，删除用红色。</div></div>
+          <div class="half add"><div class="ln">26</div><div class="mk">+</div><div class="tx">2. 新增用绿色，删除用红色<span class="hl-add">，同时配合符号，不只靠颜色区分</span>。</div></div>
+        </div>
+        <div class="row">
+          <div class="half"><div class="ln">27</div><div class="mk"></div><div class="tx">3. 跳转到差异时直接定位，不做多余的动画。</div></div>
+          <div class="half"><div class="ln">27</div><div class="mk"></div><div class="tx">3. 跳转到差异时直接定位，不做多余的动画。</div></div>
+        </div>
+        <div class="row">
+          <div class="half"><div class="ln">29</div><div class="mk"></div><div class="tx h2"><span class="md">## </span>下一步</div></div>
+          <div class="half"><div class="ln">29</div><div class="mk"></div><div class="tx h2"><span class="md">## </span>下一步</div></div>
+        </div>
+        <div class="row">
+          <div class="half del"><div class="ln">31</div><div class="mk">−</div><div class="tx">- 先<span class="hl-del">做命令行版本，再考虑图形</span>界面</div></div>
+          <div class="half add"><div class="ln">31</div><div class="mk">+</div><div class="tx">- 先<span class="hl-add">完成</span>界面<span class="hl-add">设计，再接入各格式的比较引擎</span></div></div>
+        </div>
+        <div class="row">
+          <div class="half"><div class="ln">32</div><div class="mk"></div><div class="tx">- 邀请 5 位常用 AI 写作的用户试用两周</div></div>
+          <div class="half"><div class="ln">32</div><div class="mk"></div><div class="tx">- 邀请 5 位常用 AI 写作的用户试用两周</div></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="inspector">
+      <div class="ins-head">
+        <div class="ins-top">
+          <b>变化与批注</b>
+          <span>8 处</span>
+          <span class="prog-txt">已判断 3 / 8</span>
+        </div>
+        <div class="prog-bar"><i class="ok" style="width:25%"></i><i class="doubt" style="width:12.5%"></i></div>
+        <div class="ftabs">
+          <span class="on">全部 8</span>
+          <span>修改 6</span>
+          <span>新增 1</span>
+          <span>删除 1</span>
+        </div>
+      </div>
+
+      <div class="ins-list">
+        <div class="citem">
+          <div class="ci-top"><span class="sym m">~</span><span class="ci-kind">修改</span><span class="ci-ln">第 3 行</span><span class="ci-st ok">✓ 认可</span></div>
+          <div class="ci-sum">“给开发者用”改为“Mac 上…与版本”</div>
+        </div>
+        <div class="citem">
+          <div class="ci-top"><span class="sym m">~</span><span class="ci-kind">修改</span><span class="ci-ln">第 7 行</span><span class="ci-st ok">✓ 认可</span></div>
+          <div class="ci-sum">“每次都”改为“一次…不同的 AI 给出的答案”</div>
+        </div>
+        <div class="citem sel">
+          <div class="ci-top"><span class="sym d">−</span><span class="ci-kind">删除</span><span class="ci-ln">原第 10 行</span><span class="ci-st doubt">? 存疑</span></div>
+          <div class="ci-sum">删除 1 行：“现有的 diff 工具大多只照顾代码…”</div>
+          <div class="ci-detail">
+            <div class="ci-acts">
+              <span class="act"><svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>认可</span>
+              <span class="act warn"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>存疑</span>
+              <span class="act link">收起解读</span>
+            </div>
+            <div class="ai-box">
+              <div class="ai-hd"><span>校对参考</span><span>仅供参考</span></div>
+              <p class="ai-p"><b>可能原因：</b>该句是对同类工具的主观判断，缺少依据，删去后问题陈述更聚焦。</p>
+              <p class="ai-p"><b>值得确认：</b>同组 C 版本保留并改写了此句；若面向合作方，建议评估是否保留。</p>
+            </div>
+          </div>
+        </div>
+        <div class="citem">
+          <div class="ci-top"><span class="sym m">~</span><span class="ci-kind">修改</span><span class="ci-ln">第 13 行</span></div>
+          <div class="ci-sum">“支持”改为“左右…差异之间可以快速跳转”</div>
+        </div>
+        <div class="citem">
+          <div class="ci-top"><span class="sym a">+</span><span class="ci-kind">新增</span><span class="ci-ln">第 14–15 行</span></div>
+          <div class="ci-sum">新增 2 行：“选中一处变化，让 AI 解释改动的原因…”</div>
+        </div>
+        <div class="citem">
+          <div class="ci-top"><span class="sym m">~</span><span class="ci-kind">修改</span><span class="ci-ln">第 20 行</span></div>
+          <div class="ci-sum">“txt、md”改为“纯文本、Markdown…Word 与 PDF”</div>
+        </div>
+        <div class="citem">
+          <div class="ci-top"><span class="sym m">~</span><span class="ci-kind">修改</span><span class="ci-ln">第 26 行</span></div>
+          <div class="ci-sum">补充“同时配合符号，不只靠颜色区分”</div>
+        </div>
+        <div class="citem">
+          <div class="ci-top"><span class="sym m">~</span><span class="ci-kind">修改</span><span class="ci-ln">第 31 行</span></div>
+          <div class="ci-sum">“先做命令行版本…”改为“先完成界面设计…”</div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="statusbar">
+    <span>自动识别：<b class="stat">Markdown</b></span>
+    <span>同组 <b class="stat">4</b> 个版本（A 基准 · B 对比）</span>
+    <span><kbd>⌥↑</kbd> <kbd>⌥↓</kbd> 跳转改动</span>
+    <span class="right-slot">
+      <svg class="px-mini" viewBox="0 0 16 12" aria-hidden="true">
+        <rect x="1" y="1" width="8" height="9" fill="var(--px-back)"/>
+        <path d="M5 2h6v3h3v6H5Z" fill="var(--px-front)"/>
+        <rect x="11" y="2" width="1" height="3" fill="var(--px-blue)"/>
+        <rect x="11" y="5" width="3" height="1" fill="var(--px-blue)"/>
+        <rect x="14" y="5" width="1" height="6" fill="var(--px-blue)"/>
+      </svg>
+      <span>拖入追加版本 E · <kbd>⌘T</kbd> 新标签</span>
+      <button class="theme-toggle" id="themeToggle" type="button">切换深色预览</button>
+    </span>
+  </footer>
+
+<script>
+const btn = document.getElementById('themeToggle');
+btn.onclick = () => {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? '' : 'dark');
+  btn.textContent = dark ? '切换深色预览' : '切换浅色预览';
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+minimumReleaseAgeExclude:
+  - '@tauri-apps/plugin-dialog@2.9.0'
+  - '@tauri-apps/plugin-fs@2.8.0'
+  - lucide-react@1.85.0

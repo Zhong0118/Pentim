@@ -1,0 +1,21 @@
+[package]
+name = "pentim"
+version = "0.1.0"
+description = "Pentim · 叠迹 — macOS 文件与多版本比较工作台"
+authors = ["Zhong0118"]
+edition = "2021"
+
+[lib]
+name = "pentim_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"

@@ -1,0 +1,267 @@
+@import "tailwindcss";
+
+/* Pentim · 叠迹 — A+B 融合全令牌系统（浅色 / 深色） */
+:root {
+  color-scheme: light;
+  --chrome: #F3F2EE;
+  --sidebar: #F6F5F2;
+  --surface: #FCFBFA;
+  --surface-elev: #FFFFFF;
+  --surface-sub: #F8F7F4;
+  --surface-hover: rgba(30, 31, 34, 0.048);
+  --surface-active: rgba(30, 31, 34, 0.08);
+  --border: #E2E0D9;
+  --border-soft: #ECEAE4;
+  --text: #1E1F22;
+  --text-2: #52545C;
+  --text-3: #646670;
+  --blue: #376BF0;
+  --blue-btn: #376BF0;
+  --blue-ink: #2350C6;
+  --blue-tint: rgba(55, 107, 240, 0.085);
+  --blue-ring: rgba(55, 107, 240, 0.30);
+  --add-bg: #EDF7F0;
+  --add-hl: #C5E7CF;
+  --add-ink: #186238;
+  --add-hl-ink: #0F4425;
+  --add-ln: #336246;
+  --del-bg: #FBF0F0;
+  --del-hl: #F4C5C8;
+  --del-ink: #A92B37;
+  --del-hl-ink: #721A22;
+  --del-ln: #8C3A42;
+  --mod-bg: #ECEEF3;
+  --mod-ink: #4B556C;
+  --warn-bg: #FCF3E3;
+  --warn-hl: #E7C893;
+  --warn-ink: #8F5000;
+  --stripe-a: #FAF9F6;
+  --stripe-b: #F0EFEA;
+  --kbd-bg: #E6E4DD;
+  --seg-bg: #E6E4DD;
+  --prog-bg: #E1DFD8;
+  --prog-ok: #2A8250;
+  --prog-doubt: #C47C16;
+  --btn-disabled-bg: #D8DBE2;
+  --btn-disabled-ink: #4B4F5B;
+  --scrim: rgba(24, 25, 28, 0.28);
+  --canvas-bg: #EFEEE9;
+  --canvas-check: #E6E4DC;
+  --shadow-sm: 0 1px 2px rgba(24, 25, 28, 0.07);
+  --shadow-menu: 0 10px 28px rgba(24, 25, 28, 0.14), 0 0 0 1px var(--border);
+  --shadow-modal: 0 18px 48px rgba(24, 25, 28, 0.18), 0 0 0 1px var(--border);
+  --px-back: #C9C7BF;
+  --px-front: #FCFBFA;
+  --px-line: #D7D5CE;
+  --px-blue: #376BF0;
+  --px-add: #2A8250;
+  --px-del: #C6424E;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
+  --mono: "SF Mono", ui-monospace, Menlo, monospace;
+  --dur: 160ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --chrome: #202124;
+  --sidebar: #1B1C1F;
+  --surface: #16171A;
+  --surface-elev: #26282E;
+  --surface-sub: #1D1F23;
+  --surface-hover: rgba(255, 255, 255, 0.06);
+  --surface-active: rgba(255, 255, 255, 0.10);
+  --border: #31333A;
+  --border-soft: #25272D;
+  --text: #ECECEF;
+  --text-2: #B5B8C2;
+  --text-3: #9397A4;
+  --blue: #4C7EF5;
+  --blue-btn: #3466E8;
+  --blue-ink: #85ABFF;
+  --blue-tint: rgba(76, 126, 245, 0.16);
+  --blue-ring: rgba(76, 126, 245, 0.42);
+  --add-bg: #15241B;
+  --add-hl: #214530;
+  --add-ink: #6DD196;
+  --add-hl-ink: #C1F5D6;
+  --add-ln: #6CB389;
+  --del-bg: #281719;
+  --del-hl: #4F2328;
+  --del-ink: #F2848E;
+  --del-hl-ink: #FFD2D6;
+  --del-ln: #D67D86;
+  --mod-bg: #262934;
+  --mod-ink: #A8B3CB;
+  --warn-bg: #2B2214;
+  --warn-hl: #5D451F;
+  --warn-ink: #F0B860;
+  --stripe-a: #18191D;
+  --stripe-b: #202228;
+  --kbd-bg: #2C2E35;
+  --seg-bg: #2A2C33;
+  --prog-bg: #2D3038;
+  --prog-ok: #3FA66B;
+  --prog-doubt: #DA9632;
+  --btn-disabled-bg: #2B2D35;
+  --btn-disabled-ink: #9397A4;
+  --scrim: rgba(0, 0, 0, 0.52);
+  --canvas-bg: #191A1E;
+  --canvas-check: #22242A;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.30);
+  --shadow-menu: 0 12px 32px rgba(0, 0, 0, 0.48), 0 0 0 1px var(--border);
+  --shadow-modal: 0 22px 56px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--border);
+  --px-back: #3A3D46;
+  --px-front: #25272C;
+  --px-line: #4B4F5B;
+  --px-blue: #4C7EF5;
+  --px-add: #5BC385;
+  --px-del: #EA717C;
+}
+
+@layer base {
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  html, body, #root {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+  }
+
+  body {
+    font-family: var(--font);
+    color: var(--text);
+    background: var(--chrome);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    text-align: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+    border-radius: 5px;
+  }
+
+  kbd {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: var(--kbd-bg);
+    color: var(--text-2);
+  }
+}
+
+/* Shared Brand Step Corner (B version right-top cobalt notch) */
+.pentim-step-corner {
+  position: relative;
+}
+.pentim-step-corner::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 20px;
+  height: 11px;
+  border-left: 1.5px solid var(--blue);
+  border-bottom: 1.5px solid var(--blue);
+  border-bottom-left-radius: 4px;
+  background: var(--blue-tint);
+  pointer-events: none;
+}
+
+.pentim-step-corner-sm {
+  position: relative;
+}
+.pentim-step-corner-sm::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 10px;
+  height: 7px;
+  border-left: 1.5px solid var(--blue);
+  border-bottom: 1.5px solid var(--blue);
+  border-bottom-left-radius: 3px;
+  background: var(--blue-tint);
+  pointer-events: none;
+}
+
+.pentim-slot-b-wrap {
+  position: relative;
+}
+.pentim-slot-b-wrap::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 34px;
+  height: 22px;
+  border-left: 1.5px solid var(--blue);
+  border-bottom: 1.5px solid var(--blue);
+  border-bottom-left-radius: 5px;
+  background: var(--blue-tint);
+  pointer-events: none;
+}
+.pentim-slot-b {
+  border-top-right-radius: 0 !important;
+  clip-path: polygon(0 0, calc(100% - 34px) 0, calc(100% - 34px) 22px, 100% 22px, 100% 100%, 0 100%);
+}
+
+/* Diff highlights & empty stripe */
+.hl-del {
+  background: var(--del-hl);
+  color: var(--del-hl-ink);
+  border-radius: 2px;
+  padding: 0 1px;
+  text-decoration: line-through;
+  text-decoration-color: var(--del-ink);
+  text-decoration-thickness: 1.5px;
+}
+
+.hl-add {
+  background: var(--add-hl);
+  color: var(--add-hl-ink);
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+.diff-empty-stripe {
+  background: repeating-linear-gradient(-45deg, var(--stripe-a) 0 5px, var(--stripe-b) 5px 6px);
+}
+
+.media-checker {
+  background-color: var(--canvas-bg);
+  background-image:
+    linear-gradient(45deg, var(--canvas-check) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--canvas-check) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--canvas-check) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--canvas-check) 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+}
+
+@keyframes pentim-flash {
+  0% { box-shadow: inset 0 0 0 999px var(--blue-tint); }
+  100% { box-shadow: inset 0 0 0 999px transparent; }
+}
+.row-flash {
+  animation: pentim-flash 520ms var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}
