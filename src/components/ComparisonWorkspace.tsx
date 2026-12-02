@@ -4,7 +4,6 @@ import type { ImageStats } from '../types/pentim';
 import type { Comparison } from '../workspace/useComparison';
 import type { Review } from '../workspace/useReview';
 import { OriginalPair } from './original/OriginalPair';
-import { OriginalButton } from './original/OriginalButton';
 import { ImageDiffView } from './ImageDiffView';
 import { Inspector } from './Inspector';
 import { OverviewView } from './OverviewView';
@@ -31,10 +30,7 @@ export function ComparisonWorkspace({ comparison, review, inspectorOpen }: Works
 
   return (
     <main
-      className="grid min-h-0 flex-1"
-      style={{
-        gridTemplateColumns: inspectorOpen ? 'minmax(0,1fr) 296px' : 'minmax(0,1fr)',
-      }}
+      className="workspace-shell" data-sidebar={inspectorOpen}
     >
       <section
         className="flex min-h-0 min-w-0 flex-col"
@@ -56,17 +52,6 @@ export function ComparisonWorkspace({ comparison, review, inspectorOpen }: Works
           onJumpPairFromOverview={(otherId) => handleJumpFromOverview(otherId)}
         />
 
-        {leftVer?.file && rightVer?.file && (isPagedFormat(activeFamily) || activeFamily === 'word' || activeFamily === 'table') &&
-          <div className="source-bar">
-            {activeFamily === 'table' ? <div className="view-segment" aria-label="行匹配方式">
-              {[false, true].map(address => <button key={String(address)} aria-pressed={comparison.byAddress === address}
-                onClick={() => comparison.setByAddress(address)}>{address ? '按行号' : '内容对齐'}</button>)}</div>
-            : (isPagedFormat(activeFamily) || textMode === 'split') && <div className="view-segment" aria-label="核对方式">
-              {(['original', 'body', 'pixels'] as const).filter(mode => mode !== 'pixels' || isPagedFormat(activeFamily)).map(mode =>
-                <button key={mode} aria-pressed={comparison.sourceMode === mode} onClick={() => comparison.setSourceMode(mode)}>
-                  {{ original: '原件对照', body: '正文差异', pixels: '页面像素' }[mode]}</button>)}</div>}
-            <div className="ml-auto flex gap-3"><OriginalButton version={leftVer} label="左侧"/><OriginalButton version={rightVer} label="右侧"/></div>
-          </div>}
         {activeFamily === 'image' && leftVer && rightVer ? (
           <ImageDiffView
             left={leftVer}

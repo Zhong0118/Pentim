@@ -1,5 +1,6 @@
 import { ExcerptExplanation } from './ExcerptExplanation';
 import { computePairDiff } from '../../lib/diffEngine';
+import { FileLabel } from '../FileLabel';
 import { Copy } from 'lucide-react';
 import type { PageComparison } from '../../workspace/usePageComparison';
 import type { Review } from '../../workspace/useReview';
@@ -45,8 +46,8 @@ export function PageInspector({ comparison, review }: PageInspectorProps) {
               <span className="flex justify-between gap-2 text-[11.5px] text-[var(--text-2)]">
                 <span>{page.location}</span><span>{page.status}</span>
               </span>
-              <span className="mt-1 flex items-baseline gap-2 text-[12.5px]">
-                <span className="truncate">{page.title}</span>
+              <span className="mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-2 text-[12.5px]">
+                <FileLabel name={page.title}/>
                 {marks[page.key] && <span className="ml-auto shrink-0 text-[11.5px]">{marks[page.key] === 'ok' ? '已认可' : '存疑'}</span>}
               </span>
             </button>

@@ -1,168 +1,220 @@
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import type { DocumentVersion } from '../types/pentim';
-import { createPastedVersion, pickLocalFilesTauri, readBrowserFile, readTauriPath } from '../lib/fileIO';
-import { checkCompatibility } from '../lib/format';
-import { SAMPLE_VERSIONS } from '../lib/sampleData';
-import { categoryOf, type Category, categories } from '../lib/categories';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { createPastedVersion, pickLocalFilesTauri, readBrowserFile } from '../lib/fileIO';
+import { folderFromFiles, pickBrowserDirectory } from '../lib/folders';
+import {
+  asFile,
+  asFolder,
+  droppedSources,
+  nativeSources,
+  placeSources,
+  removeSource,
+  stagedComparison,
+  type FolderPair,
+  type Source,
+  type Stage,
+  type Target,
+} from '../lib/importSources';
 import type { Comparison } from './useComparison';
-
-type HomeSlot = 'a' | 'b' | 'extra';
-type ImportTarget = HomeSlot | 'append-compare';
 
 export function useVersionImport(
   inTauri: boolean,
-  { view, versions, appendVersions }: Pick<Comparison, 'view' | 'versions' | 'appendVersions'>,
+  comparison: Comparison,
+  onFolders: (pair: FolderPair) => void,
   showToast: (message: string) => void,
 ) {
+  const [stage, setStage] = useState<Stage>([null, null]);
+  const draft = useRef(stage);
+  const [busy, setBusy] = useState(false);
   const [ocrProgress, setOcrProgress] = useState<string | null>(null);
-  const [pending, setPending] = useState(0);
-  const tickets = useRef(new Map<string, number>());
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const pendingSlotRef = useRef<ImportTarget>('a');
-  const [category, setCategory] = useState<Category>('text');
-  const categoryRef = useRef(category);
-  function selectCategory(key: Category) { categoryRef.current = key; setCategory(key); }
-  type Draft = { a: DocumentVersion | null; b: DocumentVersion | null; extra: DocumentVersion[] };
-  const empty: Draft = { a: null, b: null, extra: [] };
-  const [drafts, setDrafts] = useState<Partial<Record<Category, Draft>>>({});
-  const { a: slotA, b: slotB, extra: extras } = drafts[category] ?? empty;
-
-  const stagedVersions = useMemo(
-    () => [slotA, slotB, ...extras].filter(Boolean) as DocumentVersion[],
-    [slotA, slotB, extras],
-  );
-  const compatibilityError = useMemo(
-    () => checkCompatibility(stagedVersions),
-    [stagedVersions],
-  );
-
-  const nextHomeSlot: HomeSlot = !slotA ? 'a' : !slotB ? 'b' : 'extra';
-  const nextTarget = view === 'compare' ? 'append-compare' : nextHomeSlot;
-
-  const applyIngested = useCallback((target: ImportTarget, incoming: DocumentVersion[], origin: Category) => {
-    if (!incoming.length) return;
-    if (target === 'append-compare') { appendVersions(incoming); return; }
-    const group = categoryOf(incoming[0].family);
-    if (incoming.some(v => categoryOf(v.family) !== group)) { showToast('请一次导入同一类型的版本'); return; }
-    if (categoryRef.current === origin) selectCategory(group);
-    setDrafts(prev => {
-      const draft = prev[group] ?? { a: null, b: null, extra: [] };
-      let next;
-      if (incoming.length > 1 && target === 'extra' && (draft.a || draft.b)) {
-        next = { ...draft, extra: [...draft.extra, ...incoming].slice(0, 3) };
-      } else if (incoming.length > 1) next = { a: incoming[0], b: incoming[1], extra: incoming.slice(2, 5) };
-      else {
-        const slot = group === origin ? target : !draft.a ? 'a' : !draft.b ? 'b' : 'extra';
-        next = { ...draft, [slot]: slot === 'extra' ? [...draft.extra, incoming[0]].slice(0, 3) : incoming[0] };
-      }
-      return { ...prev, [group]: next };
-    });
-  }, [appendVersions, showToast]);
-
-  const load = useCallback(async (target: ImportTarget, read: () => Promise<DocumentVersion[]>) => {
-    const key = category + '/' + target;
-    const id = (tickets.current.get(key) ?? 0) + 1;
-    tickets.current.set(key, id);
-    setPending(n => n + 1);
-    try {
-      const incoming = await read();
-      if (tickets.current.get(key) === id) applyIngested(target, incoming, category);
-    } catch (err) {
-      if (tickets.current.get(key) === id) showToast(err instanceof Error ? err.message : String(err));
-    } finally { setPending(n => n - 1); }
-  }, [category, applyIngested, showToast]);
-
-  const openFilePicker = useCallback(
-    async (target: ImportTarget) => {
-      const extensions = categories[target === 'append-compare' ? categoryOf(versions[0].family) : category].extensions;
-      if (inTauri) {
-        await load(target, () => pickLocalFilesTauri(target !== 'a' && target !== 'b', setOcrProgress, extensions));
-        return;
-      }
-      pendingSlotRef.current = target;
-      if (fileInputRef.current) {
-        fileInputRef.current.accept = extensions;
-        fileInputRef.current.multiple = target !== 'a' && target !== 'b';
-        fileInputRef.current.value = '';
-        fileInputRef.current.click();
-      }
-    },
-    [inTauri, load, category, versions],
-  );
-
-  async function readFiles(target: ImportTarget, files: FileList | null) {
-    if (!files?.length) return;
-    const selected = [...files];
-    await load(target, () => Promise.all(selected.map(file => readBrowserFile(file, setOcrProgress))));
+  const [readError, setReadError] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null),
+    directoryRef = useRef<HTMLInputElement>(null);
+  const targetRef = useRef<Target>('next');
+  const session = useRef({ queue: Promise.resolve(), pending: 0, failed: false });
+  function set(next: Stage) {
+    draft.current = next;
+    setStage(next);
+  }
+  function reset() {
+    session.current = { queue: Promise.resolve(), pending: 0, failed: false };
+    set([null, null]);
+    setReadError('');
+    setBusy(false);
+    setOcrProgress(null);
   }
 
-  const onNativeDrop = useEffectEvent(async (paths: string[], position: {x: number; y: number}) => {
-    if (view === 'home' && category === 'folder') return;
-    const hit = document.elementFromPoint(position.x / window.devicePixelRatio, position.y / window.devicePixelRatio);
-    const slot = hit?.closest<HTMLElement>('[data-import-slot]')?.dataset.importSlot;
-    const target = view === 'home' && (slot === 'a' || slot === 'b') ? slot : nextTarget;
-    await load(target, () => Promise.all(paths.map(path => readTauriPath(path, setOcrProgress))));
+  function enterIfReady(next: Stage) {
+    const ready = stagedComparison(next);
+    if (ready.files) comparison.startCompareWith(ready.files);
+    else if (ready.folders) onFolders(ready.folders);
+  }
 
-  });
-
-  useEffect(() => {
-    if (!inTauri) return;
-    let active = true;
-    const subscription = import('@tauri-apps/api/webview')
-      .then(({ getCurrentWebview }) => getCurrentWebview().onDragDropEvent(({ payload }) => {
-        if (active && payload.type === 'drop' && payload.paths.length) onNativeDrop(payload.paths, payload.position);
-      }))
-      .catch(() => undefined);
-    return () => {
-      active = false;
-      void subscription.then(unlisten => unlisten?.());
-    };
-  }, [inTauri]);
-
-  const handlePasteText = useCallback(
-    async (explicitText?: string) => {
-      let text = explicitText;
-      if (text == null) {
-        try {
-          text = await navigator.clipboard.readText();
-        } catch {
-          showToast('请直接按 ⌘V 粘贴剪贴板文本');
-          return;
+  // Serialize placement (including slow OCR) in gesture order, then route once per batch.
+  function ingest(target: Target, read: (progress: (message: string | null) => void) => Promise<Source[]>) {
+    const appending = comparison.view === 'compare';
+    const batch = session.current;
+    if (!batch.pending) {
+      batch.failed = false;
+      setReadError('');
+    }
+    batch.pending++;
+    setBusy(true);
+    const reading = read((message) => {
+      if (session.current === batch) setOcrProgress(message);
+    }).then(
+      (items) => ({ items }),
+      (reason: unknown) => ({ reason }),
+    );
+    batch.queue = batch.queue.then(async () => {
+      const result = await reading;
+      if (session.current !== batch) return;
+      try {
+        if ('reason' in result) throw result.reason;
+        if (result.items.length) {
+          if (appending) {
+            if (result.items.some((s) => s.kind === 'folder')) throw new Error('文件比较中只能追加文件');
+            comparison.appendVersions(result.items.flatMap((s) => (s.kind === 'file' ? [s.value] : [])));
+          } else {
+            set(placeSources(draft.current, result.items, target));
+          }
+        }
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        batch.failed = true;
+        if (!appending) setReadError(message);
+        else showToast(message);
+      } finally {
+        if (--batch.pending === 0) {
+          setBusy(false);
+          setOcrProgress(null);
+          if (!batch.failed && !appending) enterIfReady(draft.current);
         }
       }
-      if (!text?.trim()) {
-        showToast('剪贴板里没有文本内容');
-        return;
-      }
-      const next = view === 'compare' ? 'append-compare' : nextHomeSlot;
-      applyIngested(next, [createPastedVersion(text, String.fromCharCode(65 + (view === 'compare' ? versions.length : stagedVersions.length)))], category);
-    }, [view, versions.length, stagedVersions.length, category, nextHomeSlot, applyIngested, showToast],
-  );
-
-  const fillSampleSlot = (slot: HomeSlot) => {
-    const usedIds = new Set(stagedVersions.map((v) => v.id));
-    const next = SAMPLE_VERSIONS.find((v) => !usedIds.has(v.id));
-    if (next) applyIngested(slot, [next], category);
-  };
-
-  function clearSlot(slot: 'a' | 'b' | number) {
-    setDrafts(prev => {
-      const draft = prev[category];
-      if (!draft) return prev;
-      return { ...prev, [category]: typeof slot === 'number'
-        ? { ...draft, extra: draft.extra.filter((_, i) => i !== slot) } : { ...draft, [slot]: null } };
     });
   }
 
-  function swapSlots() {
-    setDrafts(prev => { const draft = prev[category]; return draft ? { ...prev, [category]: { ...draft, a: draft.b, b: draft.a } } : prev; });
+  function openFiles(target: Target = 'next') {
+    targetRef.current = target;
+    if (inTauri) ingest(target, async (progress) => (await pickLocalFilesTauri(true, progress)).map(asFile));
+    else if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+      fileInputRef.current.click();
+    }
   }
 
+  function openFolder(target: Target = 'next') {
+    targetRef.current = target;
+    const fallback = () => {
+      if (directoryRef.current) {
+        directoryRef.current.value = '';
+        directoryRef.current.click();
+      }
+    };
+    if (!inTauri && !('showDirectoryPicker' in window)) {
+      fallback();
+      return;
+    }
+    ingest(target, async (progress) => {
+      if (inTauri) {
+        const { open } = await import('@tauri-apps/plugin-dialog');
+        const selected = await open({ directory: true, multiple: true });
+        return selected ? nativeSources(Array.isArray(selected) ? selected : [selected], progress) : [];
+      }
+      try {
+        const folder = await pickBrowserDirectory();
+        return folder ? [asFolder(folder)] : [];
+      } catch (e) {
+        if (e instanceof DOMException && e.name === 'SecurityError') {
+          fallback();
+          return [];
+        }
+        if (e instanceof DOMException && e.name === 'AbortError') return [];
+        throw e;
+      }
+    });
+  }
+  function paste(text?: string, images?: File[]) {
+    if (comparison.view === 'folder') return;
+    ingest('next', async () => {
+      let files = images ?? [];
+      if (text === undefined && !files.length) {
+        try {
+          if (navigator.clipboard.read) {
+            const items = await navigator.clipboard.read();
+            for (const item of items) {
+              const type = item.types.find((mime) => mime.startsWith('image/'));
+              if (type)
+                files = [
+                  ...files,
+                  new File([await item.getType(type)], '粘贴图片.' + type.split('/')[1], { type }),
+                ];
+              else if (!text && item.types.includes('text/plain'))
+                text = await (await item.getType('text/plain')).text();
+            }
+          } else text = await navigator.clipboard.readText();
+        } catch {
+          throw new Error('请按 ⌘V 粘贴文本或图片');
+        }
+      }
+      if (files.length) return Promise.all(files.map(async (f) => asFile(await readBrowserFile(f))));
+      if (!text?.trim()) throw new Error('剪贴板里没有文本或图片');
+      const i = comparison.view === 'compare' ? comparison.versions.length : draft.current[0] ? 1 : 0;
+      return [asFile(createPastedVersion(text, String.fromCharCode(65 + i)))];
+    });
+  }
+  const onNativeDrop = useEffectEvent((paths: string[], position: { x: number; y: number }) => {
+    const el = document.elementFromPoint(position.x / devicePixelRatio, position.y / devicePixelRatio);
+    if (comparison.view === 'folder' || document.querySelector('[aria-modal=true]')) return;
+    const slot = el?.closest<HTMLElement>('[data-import-slot]')?.dataset.importSlot;
+    const target = slot === 'a' || slot === 'b' ? slot : slot ? Number(slot) : 'next';
+    ingest(target, (progress) => nativeSources(paths, progress));
+  });
+  useEffect(() => {
+    if (!inTauri) return;
+    let live = true;
+    const subscription = import('@tauri-apps/api/webview').then(({ getCurrentWebview }) =>
+      getCurrentWebview().onDragDropEvent(({ payload }) => {
+        if (live && payload.type === 'drop') onNativeDrop(payload.paths, payload.position);
+      }),
+    );
+    return () => {
+      live = false;
+      void subscription.then((stop) => stop()).catch(() => {});
+    };
+  }, [inTauri]);
   return {
-    category, selectCategory, loading: pending > 0, fileInputRef, slotA, slotB, extras, stagedVersions, compatibilityError, ocrProgress,
-    clearSlot, swapSlots, fillSampleSlot, openFilePicker, handlePasteText,
-    openNextFile: () => openFilePicker(nextTarget),
-    onDropFiles: readFiles,
-    onFileInput: (files: FileList | null) => readFiles(pendingSlotRef.current, files),
+    stage,
+    busy,
+    ocrProgress,
+    error: readError || stagedComparison(stage).error,
+    fileInputRef,
+    directoryRef,
+    reset,
+    openFiles,
+    openFolder,
+    paste,
+    clear(i: number) {
+      const next = removeSource(draft.current, i);
+      set(next);
+      setReadError('');
+      enterIfReady(next);
+    },
+    swap() {
+      const [a, b, ...extra] = draft.current;
+      set([b, a, ...extra]);
+    },
+    drop(target: Target, transfer: DataTransfer) {
+      if (!inTauri) ingest(target, (progress) => droppedSources(transfer, progress));
+    },
+    fileInput(files: FileList | null) {
+      if (files?.length)
+        ingest(targetRef.current, (progress) =>
+          Promise.all(Array.from(files, async (f) => asFile(await readBrowserFile(f, progress)))),
+        );
+    },
+    folderInput(files: FileList | null) {
+      const folder = files && folderFromFiles(files);
+      if (folder) ingest(targetRef.current, async () => [asFolder(folder)]);
+    },
   };
 }

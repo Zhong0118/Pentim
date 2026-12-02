@@ -56,7 +56,8 @@ export function ChangeItem({
             className="text-[11.5px] font-semibold"
             style={{ color: 'var(--text-2)' }}
           >
-            {KIND_LABEL[ch.kind]}
+            {ch.changeTag === 'punct' ? '标点调整' : ch.changeTag === 'whitespace' ? '空白变动'
+              : ch.changeTag === 'rewrite' ? '整行改写' : KIND_LABEL[ch.kind]}
           </span>
           <span
             className="text-[11px]"
@@ -75,8 +76,13 @@ export function ChangeItem({
             </span>
           )}
         </div>
-        <div className="mt-1 pl-[22px] text-[12.5px] leading-[1.5] break-words">
-          {ch.summary}
+        <div className="review-snippets" data-block={ch.kind !== 'm'}>
+          {(ch.kind === 'd' || (ch.kind === 'm' && !!ch.removedSnippet)) && (
+            <div data-side="removed"><b>−</b><span>{ch.removedSnippet ?? ch.leftText}</span></div>
+          )}
+          {(ch.kind === 'a' || (ch.kind === 'm' && !!ch.addedSnippet)) && (
+            <div data-side="added"><b>+</b><span>{ch.addedSnippet ?? ch.rightText}</span></div>
+          )}
         </div>
       </button>
 

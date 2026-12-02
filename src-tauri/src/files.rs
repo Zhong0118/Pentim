@@ -8,10 +8,37 @@ pub(crate) fn read_local_file(path: String) -> Result<Response, String> {
         .map_err(|error| format!("无法读取文件：{error}"))
 }
 
+#[tauri::command]
+pub(crate) fn inspect_paths(paths: Vec<String>) -> Result<Vec<&'static str>, String> {
+    paths
+        .iter()
+        .map(|path| {
+            let meta = fs::metadata(path).map_err(|err| format!("无法检查 {path}：{err}"))?;
+            if meta.is_dir() {
+                Ok("directory")
+            } else if meta.is_file() {
+                Ok("file")
+            } else {
+                Err(format!("此路径不是普通文件或文件夹：{path}"))
+            }
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use tauri::ipc::{InvokeResponseBody, IpcResponse};
+
+    #[test]
+    fn detects_files_and_directories_in_input_order() {
+        let dir = env!("CARGO_MANIFEST_DIR");
+        assert_eq!(
+            inspect_paths(vec![dir.into(), format!("{dir}/Cargo.toml")]).unwrap(),
+            ["directory", "file"]
+        );
+        assert!(inspect_paths(vec![format!("{dir}/absent-test-path")]).is_err());
+    }
 
     #[test]
     fn docx_contents_reach_the_webview_as_original_bytes() {

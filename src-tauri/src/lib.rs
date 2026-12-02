@@ -40,6 +40,7 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .invoke_handler(tauri::generate_handler![
             read_local_file,
+            files::inspect_paths,
             folders::compare_folders,
             model::post_model,
             files::preview_original,

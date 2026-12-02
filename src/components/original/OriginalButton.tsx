@@ -16,6 +16,6 @@ export function OriginalButton({ version, label }: { version: DocumentVersion; l
       }
     } catch (err) { setError(String(err)); }
   }
-  return <><button className="link-button" title={version.name} onClick={open}><ExternalLink size={12}/>{version.path ? '预览' : '下载'}{label}原件</button>
+  return <><button className="icon-control" title={(version.path ? '系统预览' : '下载') + label + '原件 · ' + (version.path ?? version.name)} aria-label={(version.path ? '预览' : '下载')+label+'原件'} onClick={open}><ExternalLink size={14} strokeWidth={1.75}/></button>
     {error && <small role="alert">{error}</small>}</>;
 }

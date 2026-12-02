@@ -1,72 +1,186 @@
-import { ArrowLeftRight, FilePlus2, Plus, X } from 'lucide-react';
+import { ArrowLeftRight, ClipboardPaste, FilePlus2, Folder, FolderOpen, X } from 'lucide-react';
 import { useState } from 'react';
-import type { DocumentVersion, RecentPreset } from '../types/pentim';
-import { categories, type Category } from '../lib/categories';
+import type { RecentPreset } from '../types/pentim';
 import { formatBytes } from '../lib/format';
-import { VersionTag } from './BrandMarks';
+import { PixelDropMark, VersionTag } from './BrandMarks';
 import { FileThumbnail } from './import/FileThumbnail';
-import { ModePicker } from './import/ModePicker';
+import { FileLabel } from './FileLabel';
+import type { useVersionImport } from '../workspace/useVersionImport';
 
-type Slot = 'a' | 'b' | 'extra';
-interface HomeViewProps {
-  loading: boolean;
-  category: Exclude<Category, 'folder'>;
-  slotA: DocumentVersion | null;
-  slotB: DocumentVersion | null;
-  extras: DocumentVersion[];
-  compatibilityError: string | null;
-  recentPresets: RecentPreset[];
-  onPickSlot: (slot: Slot) => void;
-  onDropFiles: (slot: Slot, files: FileList) => void;
-  onClearSlot: (slot: 'a' | 'b' | number) => void;
-  onSwapAB: () => void;
-  onStartCompare: (mode: string) => void;
-  onLoadSamplePreset: (preset: RecentPreset) => void;
-  onFillSampleSlot: (slot: Slot) => void;
+interface Props {
+  imports: ReturnType<typeof useVersionImport>;
+  presets: RecentPreset[];
+  sidebar: boolean;
+  onPreset: (preset: RecentPreset) => void;
 }
-
-export function HomeView(props: HomeViewProps) {
-  const { category, slotA, slotB, extras, compatibilityError } = props;
-  const [modes, setModes] = useState({ text: 'split', image: 'curtain', document: 'original', table: 'aligned' });
-  const [over, setOver] = useState<Slot | null>(null);
-  const pixels = category === 'document' && (slotA?.family === 'pdf' || slotA?.family === 'presentation');
-  const mode = modes[category] === 'pixels' && !pixels ? 'original' : modes[category];
-  const info = categories[category];
-  function slot(key: 'a' | 'b', file: DocumentVersion | null) {
-    return <article data-import-slot={key} className="import-slot" data-over={over === key} data-filled={!!file}
-      onDragOver={e => { e.preventDefault(); setOver(key); }} onDragLeave={() => setOver(null)}
-      onDrop={e => { e.preventDefault(); setOver(null); if (e.dataTransfer.files.length) props.onDropFiles(key, e.dataTransfer.files); }}>
-      <header><VersionTag letter={key.toUpperCase()} accent={key === 'b'}/><strong>{key === 'a' ? '基准版本' : '修订版本'}</strong>
-        {!file && category === 'text' && <button className="link-button ml-auto" onClick={() => props.onFillSampleSlot(key)}>填入示例</button>}
-        {file && <button className="icon-control ml-auto" aria-label={'移除 ' + file.name} onClick={() => props.onClearSlot(key)}><X size={15}/></button>}
-      </header>
-      <button className="import-slot-content" onClick={() => props.onPickSlot(key)} title={file?.name ?? '选择文件'}>
-        {file ? <><FileThumbnail key={file.id} version={file}/><span className="min-w-0">
-          <strong className="block truncate" title={file.name}>{file.name}</strong><small>{file.formatLabel} · {formatBytes(file.sizeBytes)}</small></span></>
-          : <><FilePlus2 size={24} strokeWidth={1.75}/><span className="min-w-0"><strong className="block">拖入或选择文件</strong><small>{info.hint}</small></span></>}
-      </button>
-    </article>;
+export function HomeView({ imports, presets, sidebar, onPreset }: Props) {
+  const [over, setOver] = useState<number | null>(null);
+  function slot(i: number) {
+    const item = imports.stage[i],
+      letter = String.fromCharCode(65 + i);
+    const target = i === 0 ? 'a' : i === 1 ? 'b' : i;
+    return (
+      <div key={i} className={i === 1 ? 'pentim-slot-b-wrap min-w-0' : 'min-w-0'}>
+        <article
+          className={'import-slot ' + (i === 1 ? 'pentim-slot-b' : '')}
+          data-import-slot={target}
+          data-over={over === i}
+          data-filled={!!item}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setOver(i);
+          }}
+          onDragLeave={() => setOver(null)}
+          onDrop={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setOver(null);
+            imports.drop(target, e.dataTransfer);
+          }}
+        >
+          <header>
+            <VersionTag letter={letter} accent={i === 1} />
+            <strong>版本 {letter}</strong>
+            {item && (
+              <button
+                className="icon-control ml-auto"
+                disabled={imports.busy}
+                aria-label={'清除版本 ' + letter}
+                onClick={() => imports.clear(i)}
+              >
+                <X size={14} strokeWidth={1.75} />
+              </button>
+            )}
+          </header>
+          <button
+            className="import-slot-content"
+            disabled={imports.busy}
+            aria-label={(item ? '替换' : '选择') + '版本 ' + letter + ' 文件'}
+            onClick={() => imports.openFiles(target)}
+          >
+            {item ? (
+              <>
+                {item.kind === 'file' ? (
+                  <FileThumbnail key={item.value.id} version={item.value} />
+                ) : (
+                  <Folder size={31} strokeWidth={1.75} />
+                )}
+                <span className="min-w-0 flex-1">
+                  <strong>
+                    <FileLabel name={item.value.name} path={item.value.path} />
+                  </strong>
+                  <small>
+                    {item.kind === 'folder'
+                      ? '文件夹'
+                      : item.value.formatLabel + ' · ' + formatBytes(item.value.sizeBytes)}
+                  </small>
+                </span>
+              </>
+            ) : (
+              <>
+                <PixelDropMark />
+                <span>
+                  <strong>放入文件或文件夹</strong>
+                  <small>拖放到此处，或点击选文件</small>
+                </span>
+              </>
+            )}
+          </button>
+          <button
+            className="link-button"
+            disabled={imports.busy}
+            onClick={() => imports.openFolder(target)}
+            aria-label={'为版本 ' + letter + ' 选择文件夹'}
+          >
+            选择文件夹
+          </button>
+        </article>
+      </div>
+    );
   }
-  return <main className="home-grid"><section className="home-editor">
-    <h1>比较{info.title === 'Excel' ? ' Excel 工作簿' : info.title}</h1>
-    <div className="import-grid">{slot('a', slotA)}<button className="icon-control justify-self-center" onClick={props.onSwapAB} aria-label="交换两个版本"><ArrowLeftRight size={16}/></button>{slot('b', slotB)}</div>
-    {extras.map((v, i) => <div className="extra-file" key={v.id}><VersionTag letter={String.fromCharCode(67+i)}/>
-      <span className="truncate min-w-0" title={v.name}>{v.name}</span><small>{formatBytes(v.sizeBytes)}</small>
-      <button className="icon-control ml-auto" aria-label={'移除 ' + v.name} onClick={() => props.onClearSlot(i)}><X size={14}/></button></div>)}
-    {compatibilityError && <p role="alert" className="my-3 text-[13px] text-[var(--warn-ink)]">{compatibilityError}</p>}
-    <h2>比较方式</h2><ModePicker category={category} pixels={pixels} value={mode} onChange={mode => setModes(old => ({ ...old, [category]: mode }))}/>
-    <div className="my-5 flex items-center gap-3"><button className="action-primary" disabled={props.loading || !slotA || !slotB || !!compatibilityError}
-      onClick={() => props.onStartCompare(mode)}>{props.loading ? '正在读取…' : '开始比较'}</button>
-      {extras.length < 3 && <button className="control-button" onClick={() => props.onPickSlot('extra')}><Plus size={14}/>追加版本 {String.fromCharCode(67+extras.length)}</button>}
-    </div>
-    {category === 'text' && <section className="sample-list"><h2>示例比较</h2>{props.recentPresets.map(p => <button key={p.id} onClick={() => props.onLoadSamplePreset(p)}>
-      <span className="truncate">{p.title}</span><small>{p.countLabel}</small></button>)}</section>}
-    </section><aside className="home-aside"><h2>核对方式</h2>
-      <p>{({ text: '逐行定位改动，展开后可核对词句。三份及以上文本可进入多版本总览。',
-        document: '在左右原页核对改动，或切到正文逐字阅读。扫描 PDF 使用本机 OCR。',
-        table: '在工作表间切换，查看原地址、新地址和单元格内容。',
-        image: '并排查看原图，拖动卷帘检查局部，或直接查看像素变化。' })[category]}</p>
-      <h2>快捷键</h2><dl><dt>打开文件</dt><dd><kbd>⌘O</kbd></dd><dt>新建比较窗口</dt><dd><kbd>⌘T</kbd></dd>
-      <dt>偏好设置</dt><dd><kbd>⌘,</kbd></dd></dl>
-    </aside></main>;
+  return (
+    <main
+      className="workspace-shell"
+      data-sidebar={sidebar}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        imports.drop('next', e.dataTransfer);
+      }}
+    >
+      <section className="home-editor">
+        <div className="mx-auto w-full max-w-[780px]">
+          <h1>放入版本开始比较</h1>
+          <div className="import-grid">
+            {slot(0)}
+            <button
+              className="icon-control justify-self-center"
+              disabled={imports.busy}
+              aria-label="交换版本 A 与 B"
+              onClick={imports.swap}
+            >
+              <ArrowLeftRight size={15} strokeWidth={1.75} />
+            </button>
+            {slot(1)}
+          </div>
+          {imports.stage.length > 2 && (
+            <div className="extra-slots">{imports.stage.slice(2).map((_, i) => slot(i + 2))}</div>
+          )}
+          {imports.error && (
+            <p role="alert" className="import-error">
+              {imports.error}
+            </p>
+          )}
+          <div className="my-4 flex flex-wrap gap-2">
+            <button className="control-button" onClick={() => imports.openFiles()}>
+              <FilePlus2 size={15} strokeWidth={1.75} />
+              打开文件
+            </button>
+            <button className="control-button" onClick={() => imports.openFolder()}>
+              <FolderOpen size={15} strokeWidth={1.75} />
+              打开文件夹
+            </button>
+            <button className="control-button" onClick={() => imports.paste()}>
+              <ClipboardPaste size={15} strokeWidth={1.75} />
+              粘贴
+            </button>
+          </div>
+          <section className="sample-list">
+            <h2>示例比较</h2>
+            {presets.map((p) => (
+              <button key={p.id} disabled={imports.busy} onClick={() => onPreset(p)}>
+                <FileLabel name={p.title} />
+                <small>{p.countLabel}</small>
+              </button>
+            ))}
+          </section>
+        </div>
+      </section>
+      {sidebar && (
+        <aside className="home-aside">
+          <h2>导入方式</h2>
+          <p>放入两份兼容版本即可进入比较。一次可放入 2–5 份文件，或两个文件夹。</p>
+          <h2>快捷键</h2>
+          <dl>
+            <dt>打开文件</dt>
+            <dd>
+              <kbd>⌘O</kbd>
+            </dd>
+            <dt>粘贴文本或图片</dt>
+            <dd>
+              <kbd>⌘V</kbd>
+            </dd>
+            <dt>新比较</dt>
+            <dd>
+              <kbd>⌘N</kbd>
+            </dd>
+            <dt>偏好设置</dt>
+            <dd>
+              <kbd>⌘,</kbd>
+            </dd>
+          </dl>
+        </aside>
+      )}
+    </main>
+  );
 }

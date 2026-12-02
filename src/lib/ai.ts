@@ -1,7 +1,7 @@
-import type { AppSettings } from '../types/pentim';
+import type { AiProvider, ProviderConfig } from '../types/pentim';
 import { isTauriRuntime } from './fileIO.ts';
 
-type AiConfig = Pick<AppSettings, 'provider' | 'apiKey' | 'baseUrl' | 'model'>;
+type AiConfig = ProviderConfig & { provider: AiProvider };
 
 export async function askModel(config: AiConfig, prompt: string, test = false): Promise<string> {
   const { provider, model } = config;
@@ -26,8 +26,9 @@ export async function askModel(config: AiConfig, prompt: string, test = false): 
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (claude) {
     headers['anthropic-version'] = '2023-06-01';
-    if (key) headers['x-api-key'] = key;
-  } else if (key && !ollama) headers.Authorization = 'Bearer ' + key;
+    if (key && config.auth === 'bearer') headers.Authorization = 'Bearer ' + key;
+    else if (key) headers['x-api-key'] = key;
+  } else if (key) headers.Authorization = 'Bearer ' + key;
   const body = { model: model.trim(), messages: [{ role: 'user', content: prompt }], stream: false,
     ...(claude ? { max_tokens: test ? 32 : 1024 } : {}) };
   let status: number, raw: string;

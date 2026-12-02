@@ -1,25 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import type { AppSettings, ThemePref } from '../types/pentim';
+
+import { readSettings } from '../lib/preferences';
 
 const SETTINGS_KEY = 'pentim.settings.v1';
 
-const DEFAULT_SETTINGS: AppSettings = {
-  provider: 'claude',
-  apiKey: '',
-  baseUrl: 'https://api.anthropic.com',
-  model: 'claude-sonnet-4-5',
-  sendContextOnly: true,
-  theme: 'system',
-};
+function loadSettings() {
+  try { return readSettings(localStorage.getItem(SETTINGS_KEY)); } catch { return readSettings(null); }
+}
 
-function loadSettings(): AppSettings {
-  try {
-    const raw = localStorage.getItem(SETTINGS_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
+const resolveTheme = (theme: ThemePref, dark: boolean) => theme === 'system' ? (dark ? 'dark' : 'light') : theme;
+
+export function applyInitialTheme() {
+  document.documentElement.dataset.theme = resolveTheme(loadSettings().theme, window.matchMedia('(prefers-color-scheme: dark)').matches);
 }
 
 export function usePreferences(showToast: (message: string) => void) {
@@ -39,10 +32,9 @@ export function usePreferences(showToast: (message: string) => void) {
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  const resolvedTheme: 'light' | 'dark' =
-    settings.theme === 'system' ? (systemDark ? 'dark' : 'light') : settings.theme;
+  const resolvedTheme = resolveTheme(settings.theme, systemDark);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.setAttribute(
       'data-theme',
       resolvedTheme === 'dark' ? 'dark' : 'light',

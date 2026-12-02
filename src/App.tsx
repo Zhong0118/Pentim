@@ -3,7 +3,7 @@ import { isTauriRuntime } from './lib/fileIO';
 import { RECENT_PRESETS } from './lib/sampleData';
 import { versionLetter } from './components/BrandMarks';
 import { ComparisonWorkspace } from './components/ComparisonWorkspace';
-import { CategoryNav } from './components/import/CategoryNav';
+import type { FolderPair } from './lib/importSources';
 import { FolderCompare } from './components/import/FolderCompare';
 import { HomeView } from './components/HomeView';
 import { SettingsDialog } from './components/SettingsDialog';
@@ -28,89 +28,58 @@ export function App() {
   }, []);
 
   const preferences = usePreferences(showToast);
-  const comparison = useComparison(showToast);
-  const imports = useVersionImport(inTauri, comparison, showToast);
+  const comparison = useComparison(showToast, preferences.settings.defaultViews);
+  const [folders, setFolders] = useState<FolderPair | null>(null);
+  const imports = useVersionImport(inTauri, comparison, pair => { setFolders(pair); comparison.showFolder(); }, showToast);
   const review = useReview(comparison, preferences.settings, showToast);
-  const { view, versions, activeFamily, textMode, imageMode, pagerInfo } = comparison;
+  const { view, versions, activeFamily, textMode } = comparison;
   const openSettings = () => preferences.setSettingsOpen(true);
 
-  const folderHome = view === 'home' && imports.category === 'folder';
-  const folderOpenRef = useRef<(() => void) | null>(null);
-  const openFile = () => folderHome ? folderOpenRef.current?.() : imports.openNextFile();
-  const paste = (text?: string) => { if (!folderHome) void imports.handlePasteText(text); };
+  function newComparison() { imports.reset(); setFolders(null); comparison.goHome(); }
+  function openFile() { if (view === 'folder') newComparison(); imports.openFiles(); }
 
   useAppCommands({
     inTauri, comparing: view === 'compare', settingsOpen: preferences.settingsOpen,
-    openSettings, goHome: comparison.goHome, openFile,
-    paste, stepChange: comparison.stepChange, showToast,
+    openSettings, goHome: newComparison, openFile,
+    paste: imports.paste, stepChange: comparison.stepChange, showToast,
   });
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col"
+      onDragOver={event => { if (!inTauri && view === 'compare') event.preventDefault(); }}
+      onDrop={event => {
+        if (!inTauri && view === 'compare') {
+          event.preventDefault();
+          if (!preferences.settingsOpen) imports.drop('next', event.dataTransfer);
+        }
+      }}>
       <input
         ref={imports.fileInputRef}
-        type="file"
+        type="file" multiple
         className="hidden"
-        onChange={(e) => imports.onFileInput(e.target.files)}
+        onChange={(e) => imports.fileInput(e.target.files)}
       />
 
-      <Toolbar
-        view={view}
-        folderHome={folderHome} inTauri={inTauri}
-        formatLabel={versions[0]?.formatLabel ?? '自动识别'}
-        formatFamily={activeFamily}
-        versionCount={versions.length}
-        textMode={textMode}
-        imageMode={imageMode}
-        onTextModeChange={comparison.changeTextMode}
-        onImageModeChange={comparison.setImageMode}
-        pagerText={pagerInfo.text}
-        canPrev={pagerInfo.canPrev}
-        canNext={pagerInfo.canNext}
-        onPrev={() => comparison.stepChange(-1)}
-        onNext={() => comparison.stepChange(1)}
-        showPager={pagerInfo.show}
-        inspectorOpen={inspectorOpen}
-        onToggleInspector={() => setInspectorOpen((v) => !v)}
-        onNewCompare={comparison.goHome}
-        onOpenFiles={openFile}
-        onPasteClipboard={paste}
-        onOpenSettings={openSettings}
-      />
-
-      {view === 'home' && <CategoryNav selected={imports.category} select={imports.selectCategory}/>}
-      <div className={folderHome ? 'flex min-h-0 flex-1' : 'hidden'}>
-        <FolderCompare openRef={folderOpenRef} active={folderHome} onCompare={comparison.startCompareWith} onError={showToast}/>
-      </div>
-      {view === 'home' ? imports.category === 'folder' ? null : (
-        <HomeView
-          category={imports.category} loading={imports.loading}
-          slotA={imports.slotA}
-          slotB={imports.slotB}
-          extras={imports.extras}
-          compatibilityError={imports.compatibilityError}
-          recentPresets={RECENT_PRESETS}
-          onPickSlot={imports.openFilePicker}
-          onDropFiles={imports.onDropFiles}
-          onClearSlot={imports.clearSlot}
-          onSwapAB={imports.swapSlots}
-          onStartCompare={mode => comparison.startCompareWith(imports.stagedVersions, mode)}
-          onLoadSamplePreset={preset => comparison.startCompareWith(preset.versions)}
-          onFillSampleSlot={imports.fillSampleSlot}
-        />
-      ) : (
-        <ComparisonWorkspace comparison={comparison} review={review} inspectorOpen={inspectorOpen} />
-      )}
-
+      <input type="file" multiple hidden ref={el => { imports.directoryRef.current=el; el?.setAttribute('webkitdirectory',''); }}
+        onChange={e=>imports.folderInput(e.target.files)}/>
+      <Toolbar comparison={comparison} inTauri={inTauri} fromFolder={!!folders && view==='compare'} inspectorOpen={inspectorOpen}
+        onToggleInspector={()=>setInspectorOpen(v=>!v)} onNew={newComparison} onBack={()=>{imports.reset(); comparison.showFolder();}} onSettings={openSettings}/>
+      {folders && <div className={view==='folder' ? 'flex min-h-0 flex-1' : 'hidden'}>
+        <FolderCompare sources={folders} active={view==='folder'} sidebar={inspectorOpen}
+          onCompare={comparison.startCompareWith} onError={showToast}/>
+      </div>}
+      {view==='home' && <HomeView imports={imports} sidebar={inspectorOpen} presets={RECENT_PRESETS}
+        onPreset={preset=>comparison.startCompareWith(preset.versions)}/>}
+      {view==='compare' && <ComparisonWorkspace comparison={comparison} review={review} inspectorOpen={inspectorOpen}/>}
       <StatusBar
         leftPrimary={imports.ocrProgress ?? (
-          view === 'home'
-            ? '就绪 · 单窗口专注一组比较'
+          view === 'folder' ? '目录对比' : view === 'home'
+            ? imports.busy ? '正在读取版本…' : '就绪 · 单窗口专注一组比较'
             : `自动识别：${versions[0]?.formatLabel ?? '纯文本'}`
         )}
         leftSecondary={
-          view === 'home'
-            ? folderHome ? '递归比较目录与文件内容' : '支持拖拽本地文件或 ⌘V 粘贴文本'
+          view === 'folder' ? '递归比较目录与文件内容' : view === 'home'
+            ? '本机读取与比较'
             : activeFamily === 'image'
               ? `${versions.length} 张图片对照`
               : textMode === 'ov'
@@ -119,7 +88,7 @@ export function App() {
         }
         hintText={view === 'compare' && activeFamily !== 'image' ? '⌥↑ / ⌥↓ 跳转改动' : undefined}
         showAppendPrompt={view === 'compare' && versions.length < 5}
-        onAppendVersion={() => imports.openFilePicker('append-compare')}
+        onAppendVersion={() => imports.openFiles()}
         resolvedTheme={preferences.resolvedTheme}
         themePref={preferences.settings.theme}
         onCycleTheme={preferences.cycleTheme}

@@ -7,6 +7,7 @@ const statusLabels = { added: '新增页', removed: '删除页', modified: '正�
 const pageNumber = (i: number | null) => i === null ? '—' : `第 ${i + 1} 页`;
 
 export function usePageComparison(left?: DocumentVersion, right?: DocumentVersion) {
+  const [onlyChanged, setOnlyChanged] = useState(false);
   const [selectedKey, setSelectedKey] = useState('');
   const pages = useMemo(() => {
     if (!left || !right || !isPagedFormat(left.family) || left.family !== right.family) return [];
@@ -31,21 +32,26 @@ export function usePageComparison(left?: DocumentVersion, right?: DocumentVersio
     });
   }, [left, right]);
   const changes = useMemo(() => pages.filter(page => page.changed || page.missingText), [pages]);
-  const selected = pages.find(page => page.key === selectedKey) ?? changes[0] ?? pages[0];
+  const visiblePages = onlyChanged ? pages.filter(p => p.changed) : pages;
+  const selected = visiblePages.find(p => p.key === selectedKey) ?? visiblePages.find(p => p.changed || p.missingText) ?? visiblePages[0];
+  function select(key: string) {
+    if (onlyChanged && !visiblePages.some(p => p.key === key)) setOnlyChanged(false);
+    setSelectedKey(key);
+  }
   const nextIndex = changes.findIndex(page => page.index >= selected?.index);
   const previous = changes[(nextIndex < 0 ? changes.length : nextIndex) - 1];
   const next = changes.find(page => page.index > selected?.index);
   const position = changes.indexOf(selected);
 
   return {
-    pages, changes, selected, select: setSelectedKey,
+    pages, changes, visiblePages, onlyChanged, setOnlyChanged, selected, select,
     pagerInfo: {
       show: changes.length > 0, text: `${position < 0 ? '–' : position + 1} / ${changes.length}`,
       canPrev: !!previous, canNext: !!next,
     },
     stepChange(delta: 1 | -1) {
       const target = delta > 0 ? next : previous;
-      if (target) setSelectedKey(target.key);
+      if (target) select(target.key);
     },
   };
 }

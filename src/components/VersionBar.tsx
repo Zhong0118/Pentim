@@ -2,6 +2,8 @@ import { Menu } from '@base-ui/react/menu';
 import { Switch } from '@base-ui/react/switch';
 import { ArrowLeftRight, Check, ChevronDown } from 'lucide-react';
 import type { DocumentVersion, OverviewResult, TextCompareMode } from '../types/pentim';
+import { FileLabel } from './FileLabel';
+import { OriginalButton } from './original/OriginalButton';
 import { formatBytes } from '../lib/format';
 import { VersionTag, versionLetter } from './BrandMarks';
 
@@ -28,13 +30,13 @@ function VersionPicker({
 
   if (!canPick) {
     return (
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
         <VersionTag letter={letter} accent={accent} />
-        <span className="min-w-0 shrink truncate text-[12.5px] font-semibold">
-          {current.name}
+        <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold">
+          <FileLabel name={current.name} path={current.path ?? current.displayPath}/>
         </span>
         <span
-          className="min-w-0 shrink-[2] truncate text-[12px]"
+          className="max-w-[30%] shrink-0 truncate text-[12px]"
           style={{ color: 'var(--text-3)' }}
         >
           {current.source}
@@ -47,14 +49,14 @@ function VersionPicker({
     <Menu.Root>
       <Menu.Trigger
         aria-label={`${label}版本：${current.name}，点击更换`}
-        className="inline-flex h-7 max-w-full min-w-0 items-center gap-2 rounded-[6px] px-1.5 transition-colors hover:bg-[var(--surface-hover)]"
+        className="inline-flex h-7 max-w-full min-w-0 flex-1 items-center gap-2 rounded-[6px] px-1.5 transition-colors hover:bg-[var(--surface-hover)]"
       >
         <VersionTag letter={letter} accent={accent} />
-        <span className="min-w-0 shrink truncate text-[12.5px] font-semibold">
-          {current.name}
+        <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold">
+          <FileLabel name={current.name} path={current.path ?? current.displayPath}/>
         </span>
         <span
-          className="hidden min-w-0 shrink-[2] truncate text-[12px] lg:inline"
+          className="hidden max-w-[30%] shrink-0 truncate text-[12px] lg:inline"
           style={{ color: 'var(--text-3)' }}
         >
           {current.source}
@@ -69,7 +71,7 @@ function VersionPicker({
       <Menu.Portal>
         <Menu.Positioner sideOffset={6} align="start" className="z-30">
           <Menu.Popup
-            className="min-w-[264px] rounded-[9px] p-1"
+            className="w-[290px] rounded-[9px] p-1"
             style={{
               background: 'var(--surface-elev)',
               boxShadow: 'var(--shadow-menu)',
@@ -96,7 +98,7 @@ function VersionPicker({
                     )}
                   </span>
                   <VersionTag letter={versionLetter(versions, ver.id)} accent={isSelected && accent} />
-                  <span className="truncate font-medium">{ver.name}</span>
+                  <span className="min-w-0 flex-1 font-medium"><FileLabel name={ver.name} path={ver.path ?? ver.displayPath}/></span>
                   <span
                     className="ml-auto shrink-0 pl-2 text-[11.5px]"
                     style={{ color: 'var(--text-3)' }}
@@ -184,7 +186,7 @@ export function VersionBar({
                 }}
               >
                 <VersionTag letter={versionLetter(versions, vid)} accent={isFirst} />
-                <span className="max-w-[120px] truncate">{ver.name}</span>
+                <span className="max-w-[120px] min-w-0"><FileLabel name={ver.name} path={ver.path ?? ver.displayPath}/></span>
                 <span
                   className="text-[11px] tabular-nums"
                   style={{ fontFamily: 'var(--mono)', color: 'var(--text-3)' }}
@@ -209,7 +211,7 @@ export function VersionBar({
             }}
           >
             <Switch.Thumb
-              className="block h-3 w-3 rounded-full bg-white shadow transition-transform"
+              className="block h-3 w-3 rounded-full bg-[var(--on-blue)] shadow transition-transform"
               style={{
                 transform: onlyChanged ? 'translateX(14px)' : 'translateX(2px)',
               }}
@@ -221,156 +223,84 @@ export function VersionBar({
     );
   }
 
-  if (mode === 'uni') {
-    const others = versions.filter((v) => v.id !== leftId);
+  const leftVer = versions.find((v) => v.id === leftId) ?? versions[0];
+  const rightVer = versions.find((v) => v.id === rightId) ?? versions[1];
+  const unified = mode === 'uni';
+  const originals = ['pdf', 'presentation', 'word', 'table'].includes(leftVer.family);
+  const leftPicker = (
+    <VersionPicker versions={versions} selectedId={leftVer.id} otherId={rightVer.id} label="左侧" onSelect={onSelectLeft} />
+  );
+  const rightPicker = (
+    <VersionPicker versions={versions} selectedId={rightVer.id} otherId={leftVer.id} label="右侧" accent onSelect={onSelectRight} />
+  );
+  const swap = (
+    <button
+      type="button"
+      onClick={onSwap}
+      title="交换左右版本"
+      aria-label="交换左右版本"
+      className={`inline-grid h-[22px] w-[22px] shrink-0 place-items-center rounded-[5px] border transition-colors hover:text-[var(--blue)] active:scale-95 ${
+        unified ? '' : 'absolute top-1/2 left-1/2 z-10 -translate-x-1/2 -translate-y-1/2'
+      }`}
+      style={{ background: 'var(--surface-elev)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
+    >
+      <ArrowLeftRight size={12} strokeWidth={1.75} />
+    </button>
+  );
+  const shortcuts = versions.length > 2 && (
+    <div role="group" aria-label="切换对照版本" className="flex shrink-0 items-center gap-1">
+      {versions.filter(v => v.id !== leftVer.id).map(v => {
+        const letter = versionLetter(versions, v.id);
+        return (
+          <button key={v.id} type="button" aria-pressed={v.id === rightVer.id}
+            aria-label={`切换到版本 ${letter}`} title={v.path ?? v.displayPath ?? v.name}
+            className="grid h-5 w-5 place-items-center rounded-[4px] text-[11px] font-medium text-[var(--text-3)] hover:bg-[var(--surface-hover)] aria-pressed:bg-[var(--surface-elev)] aria-pressed:text-[var(--blue-ink)] aria-pressed:inset-ring aria-pressed:inset-ring-[var(--blue)]"
+            style={{ fontFamily: 'var(--mono)' }} onClick={() => onSelectRight(v.id)}>
+            {letter}
+          </button>
+        );
+      })}
+    </div>
+  );
+  const barStyle = { background: 'var(--surface-sub)', borderColor: 'var(--border)' };
+
+  if (unified) {
     return (
-      <div
-        className="pentim-step-corner flex h-[38px] shrink-0 items-center gap-2.5 border-b px-3.5"
-        style={{ background: 'var(--surface-sub)', borderColor: 'var(--border)' }}
-      >
-        <VersionPicker
-          versions={versions}
-          selectedId={leftId}
-          otherId={rightId}
-          label="左侧"
-          onSelect={onSelectLeft}
-        />
-        <button
-          type="button"
-          onClick={onSwap}
-          title="交换左右版本"
-          aria-label="交换左右版本"
-          className="inline-grid h-[22px] w-[22px] shrink-0 place-items-center rounded-[5px] border transition-colors hover:border-[var(--blue)] hover:text-[var(--blue)] active:scale-95"
-          style={{
-            background: 'var(--surface-elev)',
-            borderColor: 'var(--border)',
-            color: 'var(--text-2)',
-          }}
-        >
-          <ArrowLeftRight size={12} strokeWidth={1.75} />
-        </button>
-        <VersionPicker
-          versions={versions}
-          selectedId={rightId}
-          otherId={leftId}
-          accent
-          label="右侧"
-          onSelect={onSelectRight}
-        />
-        {versions.length > 2 && (
-          <div className="ml-auto flex shrink-0 items-center gap-1 pr-4">
-            {others.map((v) => {
-              const active = v.id === rightId;
-              return (
-                <button
-                  key={v.id}
-                  type="button"
-                  onClick={() => onSelectRight(v.id)}
-                  className="grid h-5 w-5 place-items-center rounded-[4px] text-[11px] font-medium"
-                  style={{
-                    fontFamily: 'var(--mono)',
-                    background: active ? 'var(--surface-elev)' : 'transparent',
-                    color: active ? 'var(--blue-ink)' : 'var(--text-3)',
-                    boxShadow: active ? 'inset 0 0 0 1px var(--blue)' : 'none',
-                  }}
-                >
-                  {versionLetter(versions, v.id)}
-                </button>
-              );
-            })}
-          </div>
-        )}
+      <div className="pentim-step-corner flex h-[38px] shrink-0 items-center gap-2.5 border-b pl-3.5 pr-5" style={barStyle}>
+        {leftPicker}
+        {swap}
+        {rightPicker}
+        {shortcuts}
       </div>
     );
   }
 
-  // Split & Image modes: 2-column header with centered swap button
-  const leftVer = versions.find((v) => v.id === leftId) ?? versions[0];
-  const rightVer = versions.find((v) => v.id === rightId) ?? versions[1];
-  const others = versions.filter((v) => v.id !== leftId);
-
   return (
-    <div
-      className="relative grid h-[38px] shrink-0 grid-cols-2 border-b"
-      style={{ background: 'var(--surface-sub)', borderColor: 'var(--border)' }}
-    >
-      <div className="flex h-full min-w-0 items-center gap-2 px-3.5">
-        <VersionPicker
-          versions={versions}
-          selectedId={leftVer.id}
-          otherId={rightVer.id}
-          label="左侧"
-          onSelect={onSelectLeft}
-        />
+    <div className="relative grid h-[38px] shrink-0 grid-cols-2 border-b" style={barStyle}>
+      <div className="flex h-full min-w-0 items-center gap-2 pl-3.5 pr-5">
+        {leftPicker}
         {mode === 'image' && (
-          <span
-            className="ml-auto shrink-0 text-[11.5px] tabular-nums"
-            style={{ fontFamily: 'var(--mono)', color: 'var(--text-3)' }}
-          >
+          <span className="ml-auto shrink-0 text-[11.5px] tabular-nums"
+            style={{ fontFamily: 'var(--mono)', color: 'var(--text-3)' }}>
             {formatBytes(leftVer.sizeBytes)}
           </span>
         )}
       </div>
-
-      <button
-        type="button"
-        onClick={onSwap}
-        title="交换左右版本"
-        aria-label="交换左右版本"
-        className="absolute top-1/2 left-1/2 z-10 inline-grid h-[22px] w-[22px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-[5px] border transition-colors hover:border-[var(--blue)] hover:text-[var(--blue)] active:scale-95"
-        style={{
-          background: 'var(--surface-elev)',
-          borderColor: 'var(--border)',
-          color: 'var(--text-2)',
-        }}
-      >
-        <ArrowLeftRight size={12} strokeWidth={1.75} />
-      </button>
-
-      <div
-        className="pentim-step-corner flex h-full min-w-0 items-center gap-2 border-l pr-5 pl-5"
-        style={{ borderColor: 'var(--border)' }}
-      >
-        <VersionPicker
-          versions={versions}
-          selectedId={rightVer.id}
-          otherId={leftVer.id}
-          accent
-          label="右侧"
-          onSelect={onSelectRight}
-        />
-        {mode === 'image' ? (
-          <span
-            className="ml-auto shrink-0 pr-2 text-[11.5px] tabular-nums"
-            style={{ fontFamily: 'var(--mono)', color: 'var(--text-3)' }}
-          >
+      {swap}
+      <div className="pentim-step-corner flex h-full min-w-0 items-center gap-2 border-l px-5"
+        style={{ borderColor: 'var(--border)' }}>
+        {rightPicker}
+        {mode === 'image' && (
+          <span className="ml-auto shrink-0 pr-2 text-[11.5px] tabular-nums"
+            style={{ fontFamily: 'var(--mono)', color: 'var(--text-3)' }}>
             {formatBytes(rightVer.sizeBytes)}
           </span>
-        ) : (
-          versions.length > 2 && (
-            <div className="ml-auto flex shrink-0 items-center gap-1 pr-2">
-              {others.map((v) => {
-                const active = v.id === rightId;
-                return (
-                  <button
-                    key={v.id}
-                    type="button"
-                    onClick={() => onSelectRight(v.id)}
-                    className="grid h-5 w-5 place-items-center rounded-[4px] text-[11px] font-medium"
-                    style={{
-                      fontFamily: 'var(--mono)',
-                      background: active ? 'var(--surface-elev)' : 'transparent',
-                      color: active ? 'var(--blue-ink)' : 'var(--text-3)',
-                      boxShadow: active ? 'inset 0 0 0 1px var(--blue)' : 'none',
-                    }}
-                  >
-                    {versionLetter(versions, v.id)}
-                  </button>
-                );
-              })}
-            </div>
-          )
         )}
+        {shortcuts}
+        {originals && <div className="ml-auto flex shrink-0 gap-1">
+          <OriginalButton version={leftVer} label="左侧"/>
+          <OriginalButton version={rightVer} label="右侧"/>
+        </div>}
       </div>
     </div>
   );

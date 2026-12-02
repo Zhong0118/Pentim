@@ -8,7 +8,7 @@ interface AppCommands {
   openSettings: () => void;
   goHome: () => void;
   openFile: () => void;
-  paste: (text: string) => void;
+  paste: (text?: string, images?: File[]) => void;
   stepChange: (delta: 1 | -1) => void;
   showToast: (message: string) => void;
 }
@@ -21,6 +21,7 @@ function isEditable(target: EventTarget | null) {
 export function useAppCommands(commands: AppCommands) {
   const { inTauri } = commands;
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (commands.settingsOpen) return;
     if (event.metaKey || event.ctrlKey) {
       switch (event.key.toLowerCase()) {
         case ',':
@@ -53,9 +54,10 @@ export function useAppCommands(commands: AppCommands) {
   const onPaste = useEffectEvent((event: ClipboardEvent) => {
     if (commands.settingsOpen || isEditable(event.target)) return;
     const text = event.clipboardData?.getData('text/plain');
-    if (text?.trim()) {
+    const images = Array.from(event.clipboardData?.files ?? []).filter(f => f.type.startsWith('image/'));
+    if (text?.trim() || images.length) {
       event.preventDefault();
-      commands.paste(text);
+      commands.paste(text, images);
     }
   });
 

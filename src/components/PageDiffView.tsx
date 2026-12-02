@@ -1,3 +1,4 @@
+import { Switch } from '@base-ui/react/switch';
 import { useMemo, useState } from 'react';
 import { computePairDiff } from '../lib/diffEngine';
 import type { PageComparison } from '../workspace/usePageComparison';
@@ -53,22 +54,19 @@ function PageBodyDiff({ page, original, versions }: { page: Page; original: bool
   );
 }
 
-export function PageDiffView({ pages, selected, select, sourceMode, versions }: PageComparison & { sourceMode: Comparison['sourceMode']; versions: [DocumentVersion, DocumentVersion] }) {
-  if (!selected) return null;
-  const ocrSides = [selected.before?.ocr && '左页', selected.after?.ocr && '右页'].filter(Boolean);
-  return (
-    <>
-      <div className="flex items-center gap-3 border-b border-[var(--border-soft)] bg-[var(--surface-sub)] px-4 py-2 text-[12px]">
-        <SectionPicker label="对照页" value={selected.key} select={select} options={pages.map(p => ({
-          key: p.key, label: p.location, detail: p.status + ' · ' + p.title }))}/>
-        <span className="shrink-0 text-[var(--text-2)]">{selected.status}</span>
-        {ocrSides.length > 0 && (
-          <span className="text-[var(--text-3)]">{ocrSides.length === 2 ? '双页' : ocrSides[0]} OCR</span>
-        )}
-      </div>
-      {sourceMode === 'pixels' && selected.leftIndex !== null && selected.rightIndex !== null
+export function PageDiffView({ visiblePages, onlyChanged, setOnlyChanged, selected, select, sourceMode, versions }:
+  PageComparison & { sourceMode: Comparison['sourceMode']; versions: [DocumentVersion, DocumentVersion] }) {
+  const ocrSides = [selected?.before?.ocr && '左页', selected?.after?.ocr && '右页'].filter(Boolean);
+  return <>
+    {!selected ? <p className="flex-1 p-4 text-[13px]">没有符合筛选条件的页面</p>
+      : sourceMode === 'pixels' && selected.leftIndex !== null && selected.rightIndex !== null
         ? <PagePixels key={selected.key} versions={versions} pages={[selected.leftIndex, selected.rightIndex]}/>
         : <PageBodyDiff key={sourceMode === 'body' ? selected.key : 'original'} page={selected} original={sourceMode !== 'body'} versions={versions}/>}
-    </>
-  );
+    <div className="bottom-navigation">
+      {selected && <><SectionPicker label="对照页" value={selected.key} select={select} options={visiblePages.map(p => ({
+        key: p.key, label: p.location, detail: p.status + ' · ' + p.title }))}/>
+        <span className="truncate">{selected.status}{ocrSides.length ? ' · ' + (ocrSides.length===2?'双页':ocrSides[0]) + ' OCR' : ''}</span></>}
+      <label className="filter-switch ml-auto"><Switch.Root checked={onlyChanged} onCheckedChange={setOnlyChanged}><Switch.Thumb/></Switch.Root>只看有改动页</label>
+    </div>
+  </>;
 }

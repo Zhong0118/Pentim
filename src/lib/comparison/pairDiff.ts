@@ -87,6 +87,13 @@ function describeFragment(text: string): string {
   return Array.from(text, ch => `U+${ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`).join(' ');
 }
 
+function changedSnippet(segments: InlineSegment[], type: 'a' | 'd'): string {
+  const start = segments.findIndex(segment => segment.type === type);
+  if (start === -1) return '';
+  const end = segments.map(segment => segment.type).lastIndexOf(type);
+  return describeFragment(segments.slice(start, end + 1).map(segment => segment.text).join(''));
+}
+
 const cleanPrefix = (s: string) => s.replace(/^(#{1,6}|-|\d+\.)\s*/, '').trim();
 const truncate = (s: string, max: number) => {
   const chars = [...s];
@@ -225,6 +232,25 @@ export function computePairDiff(
 
     ch.leftText = leftText;
     ch.rightText = rightText;
+    ch.lineCount = ch.rows.length;
+    if (ch.kind === 'm') {
+      const sameWithout = (pattern: RegExp) => leftText.replace(pattern, '') === rightText.replace(pattern, '');
+      ch.changeTag = sameWithout(/\s/gu) ? 'whitespace' : sameWithout(/\p{P}/gu) ? 'punct'
+        : first.segsA?.some(s => s.type === 'e') ? 'edit' : 'rewrite';
+      ch.removedSnippet = changedSnippet(first.segsA ?? [], 'd');
+      ch.addedSnippet = changedSnippet(first.segsB ?? [], 'a');
+    } else {
+      const block = ch.kind === 'a' ? rightText : leftText;
+      const content = block.trim();
+      ch.changeTag = !content ? 'whitespace' : /^\p{P}+$/u.test(content) ? 'punct' : 'edit';
+      const lines = block.split('\n');
+      if (content) {
+        while (!lines[lines.length - 1].trim()) lines.pop();
+      }
+      const snippet = lines.slice(0, 2).map(describeFragment).join('\n');
+      if (ch.kind === 'a') ch.addedSnippet = snippet;
+      else ch.removedSnippet = snippet;
+    }
 
     if (ch.kind === 'm' && first.segsA && first.segsB) {
       const delText = first.segsA

@@ -1,4 +1,5 @@
 import { ExcerptExplanation } from './ExcerptExplanation';
+import { FileLabel } from '../FileLabel';
 import { Copy } from 'lucide-react';
 import type { Review } from '../../workspace/useReview';
 import { cellText, changeAddress, type WorkbookComparison } from '../../workspace/useWorkbookComparison';
@@ -27,7 +28,7 @@ export function WorkbookInspector({ comparison, review }: { comparison: Workbook
       <div className="min-h-0 flex-1 overflow-auto p-3.5">
         {active && key ? (
           <>
-            <h2 className="break-words font-semibold">{sheet.name} · {changeAddress(active)}</h2>
+            <h2 className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2 font-semibold"><FileLabel name={sheet.name}/><span>{changeAddress(active)}</span></h2>
             <dl className="my-3 space-y-1">
               <dt className="text-[var(--text-3)]">原内容</dt>
               <dd className="whitespace-pre-wrap break-words">{cellText(active.before)}</dd>

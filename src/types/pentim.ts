@@ -35,6 +35,7 @@ export interface DocumentVersion {
   sheets?: WorkbookSheet[];
   dataUrl?: string;
   path?: string;
+  displayPath?: string;
   file?: File;
   pdfLayout?: import('../lib/formats/pdfText').PageBox[][];
 }
@@ -67,6 +68,10 @@ export interface DiffChange {
   sig: string;
   rows: number[];
   summary: string;
+  changeTag?: 'punct' | 'whitespace' | 'rewrite' | 'edit';
+  removedSnippet?: string;
+  addedSnippet?: string;
+  lineCount?: number;
   lineLabel: string;
   leftText: string;
   rightText: string;
@@ -114,11 +119,24 @@ export interface AiExplanation {
   note?: string;
 }
 
-export interface AppSettings {
-  provider: AiProvider;
-  apiKey: string;
+export interface ProviderConfig {
   baseUrl: string;
   model: string;
+  apiKey: string;
+  auth?: 'x-api-key' | 'bearer';
+}
+
+export interface DefaultViews {
+  text: 'split' | 'uni';
+  document: 'original' | 'body' | 'pixels';
+  table: 'aligned' | 'address';
+  image: ImageCompareMode;
+}
+
+export interface AppSettings {
+  provider: AiProvider;
+  providers: Record<AiProvider, ProviderConfig>;
+  defaultViews: DefaultViews;
   sendContextOnly: boolean;
   theme: ThemePref;
 }

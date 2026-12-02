@@ -1,286 +1,155 @@
+import { Button } from '@base-ui/react/button';
 import { Dialog } from '@base-ui/react/dialog';
-import { askModel } from '../lib/ai';
+import { Tabs } from '@base-ui/react/tabs';
 import { X } from 'lucide-react';
 import { useRef, useState } from 'react';
-import type { AiProvider, AppSettings, ThemePref } from '../types/pentim';
+import { askModel } from '../lib/ai';
+import { activeModel, viewChoices, viewLabels } from '../lib/preferences';
+import type { AppSettings, DefaultViews, ProviderConfig } from '../types/pentim';
+import { ChoiceGroup } from './ChoiceGroup';
 
-interface SettingsDialogProps {
+interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   settings: AppSettings;
-  onSave: (next: AppSettings) => void;
+  onSave: (s: AppSettings) => void;
 }
+const familyLabels = { text: '文本', document: '文档', table: '表格', image: '图片' };
 
-const PROVIDER_DEFAULTS: Record<AiProvider, { model: string; baseUrl: string }> = {
-  claude: { model: 'claude-sonnet-4-5', baseUrl: 'https://api.anthropic.com' },
-  openai: { model: 'gpt-4.1-mini', baseUrl: 'https://api.openai.com/v1' },
-  ollama: { model: 'qwen2.5:14b', baseUrl: 'http://127.0.0.1:11434' },
-};
-
-export function SettingsDialog({
-  open,
-  onOpenChange,
-  settings,
-  onSave,
-}: SettingsDialogProps) {
-  const [draft, setDraft] = useState<AppSettings>(settings);
-  const [tab, setTab] = useState<'ai' | 'appearance'>('ai');
-
+export function SettingsDialog({ open, onOpenChange, settings, onSave }: Props) {
+  const [draft, setDraft] = useState(settings);
   const [probe, setProbe] = useState('');
   const request = useRef(0);
-  function updateDraft(value: AppSettings) {
+  const config = draft.providers[draft.provider];
+  function update(value: AppSettings) {
     request.current++;
     setProbe('');
     setDraft(value);
+  }
+  function edit(patch: Partial<ProviderConfig>) {
+    update({ ...draft, providers: { ...draft.providers, [draft.provider]: { ...config, ...patch } } });
   }
   async function testConnection() {
     const id = ++request.current;
     setProbe('正在测试…');
     try {
-      await askModel(draft, 'Reply with OK.', true);
+      await askModel(activeModel(draft), 'Reply with OK.', true);
       if (id === request.current) setProbe('连接成功 · 模型已回复');
     } catch (err) {
       if (id === request.current) setProbe(err instanceof Error ? err.message : String(err));
     }
   }
-
-  const handleOpenChange = (next: boolean) => {
-    if (next) updateDraft(settings);
-    onOpenChange(next);
-  };
-
-  const selectProvider = (provider: AiProvider) => {
-    if (draft.provider === provider) return;
-    updateDraft({
-      ...draft,
-      apiKey: '',
-      provider,
-      model: PROVIDER_DEFAULTS[provider].model,
-      baseUrl: PROVIDER_DEFAULTS[provider].baseUrl,
-    });
-  };
-
-  return (
-    <Dialog.Root open={open} onOpenChange={handleOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Backdrop
-          className="fixed inset-0 z-40"
-          style={{ background: 'var(--scrim)' }}
+  function defaultChoice(k: keyof DefaultViews) {
+    return (
+      <div className="setting-row" key={k}>
+        <strong>{familyLabels[k]}</strong>
+        <ChoiceGroup
+          label={familyLabels[k] + '默认视图'}
+          value={draft.defaultViews[k]}
+          values={viewChoices[k]}
+          names={viewLabels}
+          select={(value) => setDraft({ ...draft, defaultViews: { ...draft.defaultViews, [k]: value } })}
         />
-        <Dialog.Popup
-          className="fixed top-1/2 left-1/2 z-50 w-[488px] max-w-[92vw] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[11px]"
-          style={{
-            background: 'var(--chrome)',
-            boxShadow: 'var(--shadow-modal)',
-          }}
-        >
-          <div
-            className="flex h-11 items-center justify-between border-b px-4"
-            style={{ borderColor: 'var(--border)' }}
-          >
-            <Dialog.Title className="text-[13.5px] font-semibold">偏好设置</Dialog.Title>
-            <Dialog.Close
-              aria-label="关闭设置"
-              className="grid h-6 w-6 place-items-center rounded-[5px] hover:bg-[var(--surface-hover)]"
-              style={{ color: 'var(--text-3)' }}
-            >
+      </div>
+    );
+  }
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="fixed inset-0 z-40 bg-[var(--scrim)]" />
+        <Dialog.Popup className="settings-dialog">
+          <header>
+            <Dialog.Title>偏好设置</Dialog.Title>
+            <Dialog.Close className="icon-control" aria-label="关闭设置">
               <X size={15} strokeWidth={1.75} />
             </Dialog.Close>
-          </div>
-
-          <div
-            className="flex gap-4 border-b px-4"
-            style={{ background: 'var(--sidebar)', borderColor: 'var(--border)' }}
-          >
-            {(
-              [
-                ['ai', '模型解读'],
-                ['appearance', '外观与阅读'],
-              ] as const
-            ).map(([k, lbl]) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => setTab(k)}
-                className="border-b-2 py-2 text-[12.5px]"
-                style={{
-                  borderColor: tab === k ? 'var(--blue)' : 'transparent',
-                  color: tab === k ? 'var(--text)' : 'var(--text-3)',
-                  fontWeight: tab === k ? 600 : 400,
-                }}
-              >
-                {lbl}
-              </button>
-            ))}
-          </div>
-
-          <div
-            className="flex flex-col gap-3.5 p-4"
-            style={{ background: 'var(--surface)' }}
-          >
-            {tab === 'ai' ? (
-              <>
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-[12px] font-medium" style={{ color: 'var(--text-2)' }}>
-                    接口提供方
-                  </span>
-                  <div
-                    className="grid grid-cols-3 gap-0.5 rounded-[7px] p-0.5"
-                    style={{ background: 'var(--seg-bg)' }}
-                  >
-                    {(
-                      [
-                        ['claude', 'Claude API'],
-                        ['openai', 'OpenAI / 中转'],
-                        ['ollama', '本地 Ollama'],
-                      ] as const
-                    ).map(([p, lbl]) => (
-                      <button
-                        key={p}
-                        type="button"
-                        onClick={() => selectProvider(p)}
-                        className="grid h-[26px] place-items-center rounded-[5px] text-center text-[12px]"
-                        style={{
-                          background: draft.provider === p ? 'var(--surface-elev)' : 'transparent',
-                          color: draft.provider === p ? 'var(--text)' : 'var(--text-2)',
-                          fontWeight: draft.provider === p ? 500 : 400,
-                          boxShadow: draft.provider === p ? 'var(--shadow-sm)' : 'none',
-                        }}
-                      >
-                        {lbl}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {draft.provider !== 'ollama' && (
-                  <label className="flex flex-col gap-1.5">
-                    <span className="text-[12px] font-medium" style={{ color: 'var(--text-2)' }}>
-                      API Key（仅存本机）
-                    </span>
-                    <input
-                      type="password"
-                      value={draft.apiKey}
-                      onChange={(e) => updateDraft({ ...draft, apiKey: e.target.value })}
-                      placeholder={draft.provider === 'claude' ? 'sk-ant-...' : 'sk-...'}
-                      className="h-8 rounded-[6px] border px-2.5 text-[12.5px] outline-none focus:border-[var(--blue)]"
-                      style={{
-                        fontFamily: 'var(--mono)',
-                        background: 'var(--surface-sub)',
-                        borderColor: 'var(--border)',
-                        color: 'var(--text)',
-                      }}
-                    />
-                  </label>
-                )}
-
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-[12px] font-medium" style={{ color: 'var(--text-2)' }}>
-                    模型名称
-                  </span>
-                  <input
-                    type="text"
-                    value={draft.model}
-                    onChange={(e) => updateDraft({ ...draft, model: e.target.value })}
-                    className="h-8 rounded-[6px] border px-2.5 text-[12.5px] outline-none focus:border-[var(--blue)]"
-                    style={{
-                      fontFamily: 'var(--mono)',
-                      background: 'var(--surface-sub)',
-                      borderColor: 'var(--border)',
-                      color: 'var(--text)',
-                    }}
+          </header>
+          <Tabs.Root defaultValue="ai">
+            <Tabs.List className="settings-tabs" aria-label="偏好分区">
+              <Tabs.Tab value="ai">模型与中转</Tabs.Tab>
+              <Tabs.Tab value="views">默认视图</Tabs.Tab>
+              <Tabs.Tab value="appearance">外观</Tabs.Tab>
+            </Tabs.List>
+            <Tabs.Panel value="ai" className="settings-panel">
+              <ChoiceGroup
+                label="模型提供方"
+                value={draft.provider}
+                values={['claude', 'openai', 'ollama']}
+                names={{ claude: 'Claude', openai: 'OpenAI / 中转', ollama: '本地 Ollama' }}
+                select={(provider) => update({ ...draft, provider })}
+              />
+              <label>
+                接口地址（Base URL）
+                <input
+                  value={config.baseUrl}
+                  placeholder="https://…"
+                  onChange={(e) => edit({ baseUrl: e.target.value })}
+                />
+              </label>
+              <label>
+                模型名称
+                <input
+                  value={config.model}
+                  placeholder="输入服务商提供的模型名"
+                  onChange={(e) => edit({ model: e.target.value })}
+                />
+              </label>
+              <label>
+                API Key（仅存本机）
+                <input
+                  type="password"
+                  autoComplete="off"
+                  value={config.apiKey}
+                  placeholder="输入密钥"
+                  onChange={(e) => edit({ apiKey: e.target.value })}
+                />
+              </label>
+              {draft.provider === 'claude' && (
+                <div className="setting-row">
+                  <strong>认证方式</strong>
+                  <ChoiceGroup
+                    label="Claude 认证方式"
+                    value={config.auth ?? 'x-api-key'}
+                    values={['x-api-key', 'bearer']}
+                    names={{ 'x-api-key': 'x-api-key', bearer: 'Bearer' }}
+                    select={(auth) => edit({ auth })}
                   />
-                </label>
-
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-[12px] font-medium" style={{ color: 'var(--text-2)' }}>
-                    接口地址（Base URL）
-                  </span>
-                  <input
-                    type="text"
-                    value={draft.baseUrl}
-                    onChange={(e) => updateDraft({ ...draft, baseUrl: e.target.value })}
-                    className="h-8 rounded-[6px] border px-2.5 text-[12.5px] outline-none focus:border-[var(--blue)]"
-                    style={{
-                      fontFamily: 'var(--mono)',
-                      background: 'var(--surface-sub)',
-                      borderColor: 'var(--border)',
-                      color: 'var(--text)',
-                    }}
-                  />
-                </label>
-
-                <div className="flex items-center gap-3">
-                  <button type="button" className="control-button" disabled={probe === '正在测试…'} onClick={testConnection}>测试连接</button>
-                  <span role="status" className="text-[12px]">{probe}</span>
                 </div>
-                <p className="text-[12px] text-[var(--text-2)]">测试仅发送一条探测消息。点击解读时发送选中的原文和修订。</p>
-              </>
-            ) : (
-              <div className="flex flex-col gap-2">
-                <span className="text-[12px] font-medium" style={{ color: 'var(--text-2)' }}>
-                  外观模式
-                </span>
-                <div
-                  className="grid grid-cols-3 gap-0.5 rounded-[7px] p-0.5"
-                  style={{ background: 'var(--seg-bg)' }}
-                >
-                  {(
-                    [
-                      ['system', '跟随系统'],
-                      ['light', '浅色'],
-                      ['dark', '深色'],
-                    ] as Array<[ThemePref, string]>
-                  ).map(([t, lbl]) => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => updateDraft({ ...draft, theme: t })}
-                      className="grid h-[28px] place-items-center rounded-[5px] text-center text-[12.5px]"
-                      style={{
-                        background: draft.theme === t ? 'var(--surface-elev)' : 'transparent',
-                        color: draft.theme === t ? 'var(--text)' : 'var(--text-2)',
-                        fontWeight: draft.theme === t ? 500 : 400,
-                        boxShadow: draft.theme === t ? 'var(--shadow-sm)' : 'none',
-                      }}
-                    >
-                      {lbl}
-                    </button>
-                  ))}
-                </div>
-                <p className="mt-1 text-[12px] leading-relaxed" style={{ color: 'var(--text-3)' }}>
-                  浅色与深色均使用全令牌驱动的微暖纸面与中性工具外壳，不铺半透明玻璃进阅读区。
-                </p>
+              )}
+              <div className="flex items-center gap-3">
+                <Button className="control-button" disabled={probe === '正在测试…'} onClick={testConnection}>
+                  测试连接
+                </Button>
+                <span role="status">{probe}</span>
               </div>
-            )}
-          </div>
-
-          <div
-            className="flex justify-end gap-2 border-t px-4 py-3"
-            style={{ background: 'var(--chrome)', borderColor: 'var(--border)' }}
-          >
-            <Dialog.Close
-              className="h-[30px] rounded-[6px] border px-3 text-[12.5px]"
-              style={{
-                background: 'var(--surface-elev)',
-                borderColor: 'var(--border)',
-                color: 'var(--text-2)',
-              }}
-            >
-              取消
-            </Dialog.Close>
-            <button
-              type="button"
+              <p>测试仅发送探测消息。点击解读时发送选中的改动。</p>
+            </Tabs.Panel>
+            <Tabs.Panel value="views" className="settings-panel">
+              {(Object.keys(familyLabels) as (keyof DefaultViews)[]).map(defaultChoice)}
+              <p>三至五份文本自动进入总览。Word 的页面视觉回退为原件对照。</p>
+            </Tabs.Panel>
+            <Tabs.Panel value="appearance" className="settings-panel">
+              <ChoiceGroup
+                label="外观模式"
+                value={draft.theme}
+                values={['system', 'light', 'dark']}
+                names={{ system: '跟随系统', light: '浅色', dark: '深色' }}
+                select={(theme) => setDraft({ ...draft, theme })}
+              />
+            </Tabs.Panel>
+          </Tabs.Root>
+          <footer>
+            <Dialog.Close className="control-button">取消</Dialog.Close>
+            <Button
+              className="action-primary"
               onClick={() => {
                 onSave(draft);
                 onOpenChange(false);
               }}
-              className="h-[30px] rounded-[6px] px-3.5 text-[12.5px] font-medium text-white"
-              style={{ background: 'var(--blue-btn)' }}
             >
               保存设置
-            </button>
-          </div>
+            </Button>
+          </footer>
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>

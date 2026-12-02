@@ -3,7 +3,8 @@ import type { ReviewMark } from '../types/pentim';
 import type { SheetDiff } from '../lib/comparison/workbook';
 import { cellText, changeAddress, type WorkbookComparison } from '../workspace/useWorkbookComparison';
 
-import { SectionPicker } from './SectionPicker';
+import { Tabs } from '@base-ui/react/tabs';
+import { FileLabel } from './FileLabel';
 
 const pageSize = 80;
 const rowRange = (start: number, length: number) => length === 1 ? String(start) : `${start}–${start + length - 1}`;
@@ -29,20 +30,6 @@ export function WorkbookDiffView({ comparison, plain, marks }: WorkbookViewProps
 
   return (
     <>
-      <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-[var(--border)] bg-[var(--surface-sub)] px-4 py-2 text-[12px]">
-        <SectionPicker label="工作表" value={sheet.name} select={selectSheet} options={sheets.map(s => ({
-          key: s.name, label: s.name, detail: [sheetStatus(s), s.changes.length + ' 个单元格改动'].filter(Boolean).join(' · ') }))}/>
-        {shiftedRows > 0 && (
-          <details className="text-[var(--text-2)]">
-            <summary className="cursor-pointer">{shiftedRows} 行地址发生移动</summary>
-            <ul className="mt-1 max-h-28 overflow-y-auto">
-              {sheet.shifts.map(({ from, to, length }) => (
-                <li key={from}>原第 {rowRange(from, length)} 行 → 新第 {rowRange(to, length)} 行</li>
-              ))}
-            </ul>
-          </details>
-        )}
-      </div>
       <div ref={body} className="min-h-0 flex-1 overflow-auto">
         {!changes.length ? (
           <p className="p-4 text-[13px] text-[var(--text-2)]">
@@ -105,6 +92,22 @@ export function WorkbookDiffView({ comparison, plain, marks }: WorkbookViewProps
           <button type="button" disabled={start + pageSize >= changes.length} onClick={() => selectChange(start + pageSize)} className="control-button">下一页</button>
         </div>
       )}
+      <div className="bottom-navigation sheet-nav">
+        <Tabs.Root value={sheet.name} onValueChange={name => selectSheet(String(name))} className="min-w-0 flex-1">
+          <Tabs.List aria-label="工作表" className="sheet-tabs">{sheets.map(s => <Tabs.Tab key={s.name} value={s.name} title={s.name}>
+            <FileLabel name={s.name}/><small>{sheetStatus(s)} {s.changes.length}</small></Tabs.Tab>)}</Tabs.List>
+        </Tabs.Root>
+        {shiftedRows > 0 && (
+          <details className="text-[var(--text-2)]">
+            <summary className="cursor-pointer">{shiftedRows} 行地址发生移动</summary>
+            <ul className="mt-1 max-h-28 overflow-y-auto">
+              {sheet.shifts.map(({ from, to, length }) => (
+                <li key={from}>原第 {rowRange(from, length)} 行 → 新第 {rowRange(to, length)} 行</li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </div>
     </>
   );
 }

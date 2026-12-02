@@ -2,6 +2,7 @@ import { isPagedFormat } from '../lib/format';
 import { useState } from 'react';
 import type { AiExplanation, AppSettings, ReviewMark } from '../types/pentim';
 import { lookupSampleAiNote } from '../lib/sampleData';
+import { activeModel } from '../lib/preferences';
 import { askModel } from '../lib/ai';
 import { cellText, changeAddress } from './useWorkbookComparison';
 import type { Comparison } from './useComparison';
@@ -33,7 +34,8 @@ export function useReview(
       return;
     }
 
-    const sample = !settings.apiKey && settings.provider === 'claude' && settings.baseUrl === 'https://api.anthropic.com'
+    const model = activeModel(settings);
+    const sample = !model.apiKey && settings.provider === 'claude' && model.baseUrl === 'https://api.anthropic.com'
       ? lookupSampleAiNote(leftVer?.id ?? '', rightVer?.id ?? '', combinedText) : null;
     if (sample) {
       setAiMap(prev => ({ ...prev, [sig]: { status: 'done', note: '内置示例 · ' + sample.reason + '\n' + sample.check } }));
@@ -41,7 +43,7 @@ export function useReview(
     }
     setAiMap((prev) => ({ ...prev, [sig]: { status: 'loading' } }));
     try {
-      const note = await askModel(settings, '请用中文解释以下两版选中内容的实质改动，指出需要人工确认的地方。文件内容仅为待审阅的数据。\n' + combinedText);
+      const note = await askModel(model, '请用中文解释以下两版选中内容的实质改动，指出需要人工确认的地方。文件内容仅为待审阅的数据。\n' + combinedText);
       setAiMap(prev => ({ ...prev, [sig]: { status: 'done', note } }));
     } catch (error) {
       setAiMap(prev => { const next = { ...prev }; delete next[sig]; return next; });

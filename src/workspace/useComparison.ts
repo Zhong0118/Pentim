@@ -1,16 +1,19 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type {
-  DocumentVersion, FilterKind, ImageCompareMode, OverviewRow, TextCompareMode,
+  DefaultViews, DocumentVersion, FilterKind, ImageCompareMode, OverviewRow, TextCompareMode,
 } from '../types/pentim';
 import { computeOverview, computePairDiff } from '../lib/diffEngine';
 import { useWorkbookComparison } from './useWorkbookComparison';
 import { usePageComparison } from './usePageComparison';
 import { checkCompatibility, isPagedFormat } from '../lib/format';
 
-export function useComparison(showToast: (message: string) => void) {
+import { defaultView } from '../lib/preferences';
+
+export function useComparison(showToast: (message: string) => void, defaults: DefaultViews) {
   const overviewScrollRef = useRef(0);
-  const [view, setView] = useState<'home' | 'compare'>('home');
+  const [view, setView] = useState<'home' | 'compare' | 'folder'>('home');
   const [versions, setVersions] = useState<DocumentVersion[]>([]);
+  const latestVersions = useRef(versions);
   const [leftId, setLeftId] = useState('');
   const [rightId, setRightId] = useState('');
   const [baseId, setBaseId] = useState('');
@@ -24,8 +27,10 @@ export function useComparison(showToast: (message: string) => void) {
 
   const [sourceMode, setSourceMode] = useState<'original' | 'body' | 'pixels'>('original');
   const [byAddress, setByAddress] = useState(false);
-  const startCompareWith = useCallback((list: DocumentVersion[], mode?: string) => {
+  const startCompareWith = useCallback((list: DocumentVersion[]) => {
     if (list.length < 2) return;
+    const mode = defaultView(list[0].family, list.length, defaults);
+    latestVersions.current = list;
     setVersions(list);
     setLeftId(list[0].id);
     setRightId(list[1].id);
@@ -34,26 +39,28 @@ export function useComparison(showToast: (message: string) => void) {
     setActiveChangeIdx(0);
     setSelectedOvKey(null);
     overviewScrollRef.current = 0;
-    setTextMode(!mode && list.length >= 3 && list[0].lines ? 'ov' : mode === 'uni' ? 'uni' : 'split');
+    setTextMode(mode === 'ov' ? 'ov' : mode === 'uni' ? 'uni' : 'split');
     setSourceMode(mode === 'body' ? 'body' : mode === 'pixels' ? 'pixels' : 'original');
     setByAddress(mode === 'address');
     setImageMode(mode === 'split' || mode === 'pixel' ? mode : 'curtain');
     setView('compare');
-  }, []);
+  }, [defaults]);
 
   const appendVersions = useCallback((incoming: DocumentVersion[]) => {
-    const merged = [...versions, ...incoming].slice(0, 5);
+    if (latestVersions.current.length + incoming.length > 5) { showToast('一组最多比较 5 个版本'); return; }
+    const merged = [...latestVersions.current, ...incoming];
     const err = checkCompatibility(merged);
     if (err) {
       showToast(err);
       return;
     }
+    latestVersions.current = merged;
     setVersions(merged);
-    if (merged.length >= 3 && merged[0].lines !== undefined) {
+    if (merged.length >= 3 && merged[0].family === 'text') {
       setTextMode('ov');
     }
     showToast(`已追加 ${incoming.length} 个版本`);
-  }, [versions, showToast]);
+  }, [showToast]);
 
   const activeFamily = versions[0]?.family ?? 'text';
   const leftVer = versions.find((v) => v.id === leftId) ?? versions[0];
@@ -98,7 +105,7 @@ export function useComparison(showToast: (message: string) => void) {
       if (textMode === 'ov' && overview) {
         const changed = overview.rows.filter((r) => r.changed);
         if (changed.length === 0) return;
-        const curIdx = changed.findIndex((r) => r.key === selectedOvKey);
+        const curIdx = selectedOvKey === null ? 0 : changed.findIndex((r) => r.key === selectedOvKey);
         const nextIdx =
           curIdx < 0
             ? delta > 0
@@ -241,7 +248,7 @@ export function useComparison(showToast: (message: string) => void) {
 
   return {
     sourceMode, setSourceMode, byAddress, setByAddress,
-    view, goHome: () => setView('home'), startCompareWith, appendVersions,
+    view, showFolder: () => setView('folder'), goHome: () => { latestVersions.current = []; setVersions([]); setView('home'); }, startCompareWith, appendVersions,
     versions, leftVer, rightVer, baseId, activeFamily, selectBase,
     handleSelectSide, handleSwapCompare, handleJumpFromOverview,
     textMode, changeTextMode, imageMode, setImageMode, onlyChanged, setOnlyChanged,
