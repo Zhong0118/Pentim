@@ -24,7 +24,7 @@ function similarity(aLine: string, bLine: string): number {
   return (2 * equal) / total;
 }
 
-function buildInlineDiff(aLine: string, bLine: string): {
+export function buildInlineDiff(aLine: string, bLine: string): {
   segsA: InlineSegment[];
   segsB: InlineSegment[];
   merged: InlineSegment[];

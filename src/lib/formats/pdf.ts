@@ -18,14 +18,17 @@ export async function openPdfFile(file: File) {
 }
 
 export async function readPdfPages(file: File, onProgress?: (message: string | null) => void,
-  onLayout?: (boxes: PageBox[]) => void): Promise<PageBody[]> {
+  onLayout?: (boxes: PageBox[]) => void, pageIndex?: number): Promise<PageBody[]> {
   const task = await openPdfFile(file);
   let ocr: ReturnType<typeof openPdfOcr> | undefined;
   try {
     const pdf = await task.promise;
     const pages: PageBody[] = [];
     const factory = pdf.canvasFactory as PdfCanvasFactory;
-    for (let i = 1; i <= pdf.numPages; i++) {
+    const first = pageIndex === undefined ? 1 : pageIndex + 1;
+    const last = pageIndex === undefined ? pdf.numPages : first;
+    if (first < 1 || last > pdf.numPages) throw new Error('页码超出范围');
+    for (let i = first; i <= last; i++) {
       const page = await pdf.getPage(i);
       try {
         // A damaged text layer can still have a readable rendered page.

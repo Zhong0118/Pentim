@@ -31,7 +31,7 @@ test('removing an incompatible item makes the remaining pair ready in import ord
   assert.deepEqual(removeSource([a, b], 0), [null, b]);
 });
 
-test('batch keeps gesture order, rejects overflow and keeps mixed documents incompatible', () => {
+test('batch keeps gesture order, rejects overflow and accepts mixed document bodies', () => {
   const list = ['a', 'b', 'c', 'd', 'e'].map((id) => file(id));
   assert.deepEqual(
     stagedComparison(placeSources([null, null], list, 'next')).files,
@@ -40,7 +40,7 @@ test('batch keeps gesture order, rejects overflow and keeps mixed documents inco
   assert.deepEqual(placeSources([list[0], null], list.slice(1), 'b'), list);
   assert.throws(() => placeSources(list, [file('f')], 'next'), /最多/);
   assert.throws(() => placeSources([], [...list, file('f')], 'next'), /最多/);
-  assert.ok(stagedComparison([file('w', 'word'), file('md')]).error);
+  assert.equal(stagedComparison([file('w', 'word'), file('md')]).files.length, 2);
 });
 
 test('measured middle ellipsis preserves complete graphemes, version suffix and extension', () => {

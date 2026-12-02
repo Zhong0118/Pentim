@@ -1,6 +1,6 @@
 // Map against the entire slide transcript so repeated words keep their occurrence.
 export function markSlideText(svg: string, lines: string[], changed: Set<number>, color: string) {
-  if (!changed.size) return svg;
+  if (!lines.length) return svg;
   const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
   const normalize = (text: string) => text.replace(/\s+/gu, '');
   const ends: number[] = [];
@@ -13,6 +13,7 @@ export function markSlideText(svg: string, lines: string[], changed: Set<number>
     if (start < 0) continue;
     while (line < ends.length && ends[line] <= start) line++;
     position = start + text.length;
+    el.setAttribute('data-pentim-line', String(line));
     if (changed.has(line)) {
       el.setAttribute('stroke', color);
       el.setAttribute('stroke-width', '4');

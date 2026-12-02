@@ -19,7 +19,7 @@ export function Inspector({ comparison, review, imageStats }: InspectorProps) {
     return <ImageInspector imageStats={imageStats} />;
   }
 
-  if (comparison.activeFamily === 'table') {
+  if (comparison.activeFamily === 'table' && !comparison.tableText) {
     return <WorkbookInspector comparison={comparison.workbook} review={review} />;
   }
 
@@ -49,8 +49,7 @@ export function Inspector({ comparison, review, imageStats }: InspectorProps) {
       onSelectChange={comparison.jumpToChange}
       marks={review.marks}
       onToggleMark={review.handleToggleMark}
-      aiMap={review.aiMap}
-      onRequestAi={review.handleRequestAi}
+      review={review}
       onCopySummary={review.handleCopySummary}
       onJumpNextUnjudged={review.handleJumpNextUnjudged}
     />

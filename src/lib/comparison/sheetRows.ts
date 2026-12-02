@@ -89,3 +89,55 @@ export function alignSheetRows(before: SheetRow[], after: SheetRow[]): RowPair[]
   appendGap(before.length, after.length, offset ?? 0);
   return result;
 }
+
+// A shared key column permits arbitrary reordering. Duplicate or empty keys use
+// the existing sequence alignment rather than guessing which occurrence moved.
+export function alignKeyedRows(
+  before: SheetRow[],
+  after: SheetRow[],
+  leftColumn: number,
+  rightColumn: number,
+  valueOnly = false,
+): RowPair[] {
+  function keys(rows: SheetRow[], column: number) {
+    return rows.map((row) => {
+      const cell = row.cells.find((c) => c.column === column);
+      return cell?.value.trim() ? JSON.stringify(valueOnly ? cell.value : [cell.type, cell.value]) : '';
+    });
+  }
+  const a = keys(before, leftColumn),
+    b = keys(after, rightColumn);
+  const countsA = occurrences(a),
+    countsB = occurrences(b);
+  const ambiguous = (key: string) => !key || (countsA.get(key) ?? 0) > 1 || (countsB.get(key) ?? 0) > 1;
+  const original = new Map(a.map((key, i) => [key, before[i]]));
+  const sourceFor = new Map<SheetRow, SheetRow>();
+  b.forEach((key, i) => {
+    const row = original.get(key);
+    if (!ambiguous(key) && row) sourceFor.set(after[i], row);
+  });
+  for (const pair of alignSheetRows(
+    before.filter((_, i) => ambiguous(a[i])),
+    after.filter((_, i) => ambiguous(b[i])),
+  )) {
+    if (pair.before && pair.after) sourceFor.set(pair.after, pair.before);
+  }
+  const surviving = new Set(sourceFor.values());
+  const removedBefore = new Map<SheetRow, SheetRow[]>();
+  let removed: SheetRow[] = [];
+  for (const row of before) {
+    if (!surviving.has(row)) removed.push(row);
+    else if (removed.length) {
+      removedBefore.set(row, removed);
+      removed = [];
+    }
+  }
+  const pairs: RowPair[] = [];
+  for (const next of after) {
+    const prev = sourceFor.get(next);
+    if (prev) for (const row of removedBefore.get(prev) ?? []) pairs.push({ before: row });
+    pairs.push({ before: prev, after: next });
+  }
+  for (const row of removed) pairs.push({ before: row });
+  return pairs;
+}

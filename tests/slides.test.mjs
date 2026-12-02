@@ -20,7 +20,7 @@ test('读取实际放映顺序、表格与空页，演讲者备注不进入正�
     ['新增封面'], ['项目说明'], ['下次会议'], ['预算', '项目\t金额', '样品\t120 元'], [],
   ]);
   const text = await readBrowserFile(new File(['正文'], 'base.txt'));
-  assert.match(checkCompatibility([deck, text]), /跨类型/);
+  assert.equal(checkCompatibility([deck, text]), null);
 });
 
 test('新版插入封面、调序并修改预算时，只列出三个有变化的页面', async () => {

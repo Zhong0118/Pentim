@@ -1,19 +1,23 @@
+import { usePdfRerun } from './usePdfRerun';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type {
   DefaultViews, DocumentVersion, FilterKind, ImageCompareMode, OverviewRow, TextCompareMode,
 } from '../types/pentim';
 import { computeOverview, computePairDiff } from '../lib/diffEngine';
+import { sheetTextLines } from '../lib/comparison/workbook';
 import { useWorkbookComparison } from './useWorkbookComparison';
 import { usePageComparison } from './usePageComparison';
-import { checkCompatibility, isPagedFormat } from '../lib/format';
+import { checkCompatibility, comparisonVersions, usesMixedBody, isPagedFormat } from '../lib/format';
 
 import { defaultView } from '../lib/preferences';
 
 export function useComparison(showToast: (message: string) => void, defaults: DefaultViews) {
   const overviewScrollRef = useRef(0);
   const [view, setView] = useState<'home' | 'compare' | 'folder'>('home');
-  const [versions, setVersions] = useState<DocumentVersion[]>([]);
-  const latestVersions = useRef(versions);
+  const [sources, setVersions] = useState<DocumentVersion[]>([]);
+  const latestVersions = useRef(sources);
+  const pdfRerun = usePdfRerun(latestVersions, setVersions, showToast);
+  const versions = useMemo(() => comparisonVersions(sources), [sources]);
   const [leftId, setLeftId] = useState('');
   const [rightId, setRightId] = useState('');
   const [baseId, setBaseId] = useState('');
@@ -29,7 +33,7 @@ export function useComparison(showToast: (message: string) => void, defaults: De
   const [byAddress, setByAddress] = useState(false);
   const startCompareWith = useCallback((list: DocumentVersion[]) => {
     if (list.length < 2) return;
-    const mode = defaultView(list[0].family, list.length, defaults);
+    const mode = defaultView(usesMixedBody(list) ? 'text' : list[0].family, list.length, defaults);
     latestVersions.current = list;
     setVersions(list);
     setLeftId(list[0].id);
@@ -56,7 +60,7 @@ export function useComparison(showToast: (message: string) => void, defaults: De
     }
     latestVersions.current = merged;
     setVersions(merged);
-    if (merged.length >= 3 && merged[0].family === 'text') {
+    if (merged.length >= 3 && (merged[0].family === 'text' || usesMixedBody(merged))) {
       setTextMode('ov');
     }
     showToast(`已追加 ${incoming.length} 个版本`);
@@ -69,12 +73,19 @@ export function useComparison(showToast: (message: string) => void, defaults: De
   const pageComparison = usePageComparison(leftVer, rightVer);
 
   const workbook = useWorkbookComparison(leftVer, rightVer, byAddress);
-  const sectionNavigation = activeFamily === 'table' ? workbook : isPagedFormat(activeFamily) ? pageComparison : null;
+  const plainSheet = activeFamily === 'table' && textMode === 'uni' ? workbook.sheet : undefined;
+  const tableText = useMemo(() => plainSheet && leftVer && rightVer ? [
+    { id: JSON.stringify([leftVer.id, plainSheet.name]), lines: sheetTextLines(plainSheet.before) },
+    { id: JSON.stringify([rightVer.id, plainSheet.name]), lines: sheetTextLines(plainSheet.after) },
+  ] : undefined, [plainSheet, leftVer, rightVer]);
+  const sectionNavigation = activeFamily === 'table' && !plainSheet ? workbook : isPagedFormat(activeFamily) ? pageComparison : null;
 
   const pairDiff = useMemo(() => {
-    if (view !== 'compare' || !leftVer?.lines || !rightVer?.lines) return null;
+    if (view !== 'compare') return null;
+    if (tableText) return computePairDiff(tableText[0],tableText[1]);
+    if (!leftVer?.lines || !rightVer?.lines) return null;
     return computePairDiff(leftVer, rightVer);
-  }, [view, leftVer, rightVer]);
+  }, [view, leftVer, rightVer, tableText]);
 
   const overview = useMemo(() => {
     if (view !== 'compare' || versions.length < 3 || !versions[0].lines) return null;
@@ -247,13 +258,18 @@ export function useComparison(showToast: (message: string) => void, defaults: De
   }
 
   return {
-    sourceMode, setSourceMode, byAddress, setByAddress,
+    pdfRerun, sourceMode, setSourceMode, byAddress, setByAddress,
     view, showFolder: () => setView('folder'), goHome: () => { latestVersions.current = []; setVersions([]); setView('home'); }, startCompareWith, appendVersions,
-    versions, leftVer, rightVer, baseId, activeFamily, selectBase,
+    versions, mixedBody: versions !== sources, leftVer, rightVer, baseId, activeFamily, selectBase,
     handleSelectSide, handleSwapCompare, handleJumpFromOverview,
     textMode, changeTextMode, imageMode, setImageMode, onlyChanged, setOnlyChanged,
-    pairDiff, overview, selectedOverviewRow, setSelectedOvKey, overviewScrollRef,
-    filter, changeFilter, activeChangeIdx, flashNonce, jumpToChange, pageComparison, workbook,
+    tableText, pairDiff, overview, selectedOverviewRow, setSelectedOvKey, overviewScrollRef,
+    filter, changeFilter, activeChangeIdx, flashNonce, jumpToChange, pageComparison,
+    workbook: {...workbook, selectSheet(name:string) {
+      workbook.selectSheet(name);
+      setActiveChangeIdx(0);
+      setFilter('all');
+    }},
     stepChange: sectionNavigation?.stepChange ?? stepChange,
     pagerInfo: sectionNavigation?.pagerInfo ?? pagerInfo,
   };

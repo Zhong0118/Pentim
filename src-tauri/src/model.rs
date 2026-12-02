@@ -65,6 +65,9 @@ fn post(
         .write_all(options.as_bytes())
         .map_err(|_| "发送失败")?;
     let output = child.wait_with_output().map_err(|_| "读取模型响应失败")?;
+    if output.status.code() == Some(28) {
+        return Err("模型请求超时，请稍后重试".into());
+    }
     if !output.status.success() {
         return Err("连接失败，请检查网络、证书与接口地址".into());
     }

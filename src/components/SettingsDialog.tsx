@@ -12,11 +12,12 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   settings: AppSettings;
+  clearCache: () => Promise<void>;
   onSave: (s: AppSettings) => void;
 }
 const familyLabels = { text: '文本', document: '文档', table: '表格', image: '图片' };
 
-export function SettingsDialog({ open, onOpenChange, settings, onSave }: Props) {
+export function SettingsDialog({ open, onOpenChange, settings, onSave, clearCache }: Props) {
   const [draft, setDraft] = useState(settings);
   const [probe, setProbe] = useState('');
   const request = useRef(0);
@@ -123,6 +124,7 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave }: Props) 
                 <span role="status">{probe}</span>
               </div>
               <p>测试仅发送探测消息。点击解读时发送选中的改动。</p>
+              <Button className="control-button justify-self-start" onClick={()=>void clearCache()}>清空解读缓存</Button>
             </Tabs.Panel>
             <Tabs.Panel value="views" className="settings-panel">
               {(Object.keys(familyLabels) as (keyof DefaultViews)[]).map(defaultChoice)}

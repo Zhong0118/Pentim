@@ -7,6 +7,7 @@ import { OriginalPair } from './original/OriginalPair';
 import { ImageDiffView } from './ImageDiffView';
 import { Inspector } from './Inspector';
 import { OverviewView } from './OverviewView';
+import { PagedSheetText } from './PagedSheetText';
 import { WorkbookDiffView } from './WorkbookDiffView';
 import { PageDiffView } from './PageDiffView';
 import { SplitDiffView } from './SplitDiffView';
@@ -60,11 +61,11 @@ export function ComparisonWorkspace({ comparison, review, inspectorOpen }: Works
             onStats={setImageStats}
           />
         ) : activeFamily === 'table' ? (
-          <WorkbookDiffView comparison={comparison.workbook} plain={textMode === 'uni'} marks={review.marks} />
+          <WorkbookDiffView comparison={comparison.workbook} plain={comparison.tableText && pairDiff && <PagedSheetText key={comparison.tableText[0].id + comparison.tableText[1].id} sides={comparison.tableText} diff={pairDiff} index={activeChangeIdx} nonce={flashNonce} select={jumpToChange}/>} marks={review.marks} />
         ) : isPagedFormat(activeFamily) && leftVer && rightVer ? (
-          <PageDiffView {...comparison.pageComparison} versions={[leftVer, rightVer]} sourceMode={comparison.sourceMode} />
+          <PageDiffView {...comparison.pageComparison} versions={[leftVer, rightVer]} sourceMode={comparison.sourceMode} pdfRerun={comparison.pdfRerun} />
         ) : activeFamily === 'word' && textMode === 'split' && comparison.sourceMode === 'original' && leftVer?.file && rightVer?.file ? (
-          <OriginalPair left={leftVer} right={rightVer} diff={pairDiff} active={activeChangeIdx}/>
+          <OriginalPair left={leftVer} right={rightVer} diff={pairDiff} active={activeChangeIdx} nonce={flashNonce} onSelect={jumpToChange}/>
         ) : textMode === 'ov' && overview ? (
           <OverviewView
             versions={versions}

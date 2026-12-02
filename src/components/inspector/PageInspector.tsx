@@ -1,5 +1,5 @@
+import { useEffect, useRef } from 'react';
 import { ExcerptExplanation } from './ExcerptExplanation';
-import { computePairDiff } from '../../lib/diffEngine';
 import { FileLabel } from '../FileLabel';
 import { Copy } from 'lucide-react';
 import type { PageComparison } from '../../workspace/usePageComparison';
@@ -12,11 +12,16 @@ interface PageInspectorProps {
 }
 
 export function PageInspector({ comparison, review }: PageInspectorProps) {
-  const { changes, select, selected } = comparison;
+  const { changes, select, selected, pageDiff, activeLineChange, focusChange } = comparison;
   const { marks, handleToggleMark, handleCopySummary } = review;
   const okCount = changes.filter(page => marks[page.key] === 'ok').length;
   const doubtCount = changes.filter(page => marks[page.key] === 'doubt').length;
 
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const target = list.current?.querySelector('.page-anchors [aria-current=true]') ?? list.current?.querySelector('[aria-current=true]');
+    target?.scrollIntoView({block:'nearest'});
+  }, [selected, activeLineChange]);
   const needsCheck = changes.filter(page => page.missingText).length;
   const changed = changes.filter(page => page.changed).length;
   return (
@@ -32,7 +37,7 @@ export function PageInspector({ comparison, review }: PageInspectorProps) {
         )}
         <ReviewProgress total={changes.length} okCount={okCount} doubtCount={doubtCount} />
       </div>
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div ref={list} className="min-h-0 flex-1 overflow-auto">
         {changes.length === 0 && (
           <p className="p-3.5 text-[12px] text-[var(--text-2)]">各页正文和顺序相同</p>
         )}
@@ -56,10 +61,12 @@ export function PageInspector({ comparison, review }: PageInspectorProps) {
                 <MarkButtons mark={marks[page.key]} onToggle={mark => handleToggleMark(page.key, mark)} />
               </div>
             )}
-            {page === selected && page.changed && !page.missingText && <ExcerptExplanation id={page.key} review={review} excerpt={() => {
-              const diff = computePairDiff({ id: 'a', lines: page.before?.lines ?? [] }, { id: 'b', lines: page.after?.lines ?? [] });
-              return [page.status, ...diff.changes.map(c => `原文：${c.leftText}\n修订：${c.rightText}`)].join('\n');
-            }}/>}
+            {page === selected && pageDiff && <div className="page-anchors">
+              {pageDiff.changes.map((change,i)=><button key={change.sig} aria-current={i===activeLineChange || undefined}
+                onClick={()=>focusChange(i)}>{change.lineLabel} · {change.addedSnippet || change.removedSnippet}</button>)}
+              {pageDiff.changes[activeLineChange] && <ExcerptExplanation review={review}
+                left={pageDiff.changes[activeLineChange].leftText} right={pageDiff.changes[activeLineChange].rightText}/>}
+            </div>}
           </div>
         ))}
       </div>

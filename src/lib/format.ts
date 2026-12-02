@@ -75,7 +75,7 @@ export function detectFormat(name: string, magicMime?: string | null): FormatInf
   }
 
   if (ext === 'csv' || ext === 'tsv') {
-    return { family: 'text', label: ext.toUpperCase(), engineHint: '文本 / 表格对比' };
+    return { family: 'table', label: ext.toUpperCase(), engineHint: '按表头与单元格比较' };
   }
 
   if (ext === 'md' || ext === 'mdx' || ext === 'markdown') {
@@ -95,9 +95,28 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+export function usesMixedBody(versions: DocumentVersion[]) {
+  return versions.some(v => v.family !== versions[0].family) &&
+    versions.every(v => ['word', 'presentation', 'pdf', 'text'].includes(v.family) || !!v.sheets?.[0]?.sourceLines);
+}
+
+export function comparisonVersions(versions: DocumentVersion[]): DocumentVersion[] {
+  if (!usesMixedBody(versions)) return versions;
+  return versions.map(v => ({
+    ...v, family: 'text', lines: v.lines ?? v.sheets?.[0]?.sourceLines ?? (v.pages ?? v.slides ?? []).flatMap(page => page.lines),
+  }));
+}
+
 export function checkCompatibility(versions: DocumentVersion[]): string | null {
   if (versions.length < 2) return null;
   const families = new Set(versions.map((v) => v.family));
+  if (usesMixedBody(versions)) {
+    for (const version of versions) {
+      const index = version.pages?.findIndex(page => page.ocr === 'failed' || page.ocr === 'empty') ?? -1;
+      if (index >= 0) return `「${version.name}」第 ${index+1} 页的扫描正文未能完整提取，请核对原件后再进行跨格式比较。`;
+    }
+    return null;
+  }
   if (families.size > 1) {
     const labels = [...new Set(versions.map((v) => v.formatLabel))].join('、');
     return `检测到跨类型文件（${labels}），无法直接并排比对，请放入同一类文件。`;

@@ -1,3 +1,4 @@
+import { computePairDiff } from '../lib/comparison/pairDiff';
 import { useMemo, useState } from 'react';
 import type { DocumentVersion } from '../types/pentim';
 import { comparePages, hasMissingPdfText } from '../lib/comparison/pages';
@@ -34,9 +35,18 @@ export function usePageComparison(left?: DocumentVersion, right?: DocumentVersio
   const changes = useMemo(() => pages.filter(page => page.changed || page.missingText), [pages]);
   const visiblePages = onlyChanged ? pages.filter(p => p.changed) : pages;
   const selected = visiblePages.find(p => p.key === selectedKey) ?? visiblePages.find(p => p.changed || p.missingText) ?? visiblePages[0];
+  const pageDiff = useMemo(() => !selected || selected.missingText ? null : computePairDiff(
+    {id:selected.key+'/A',lines:selected.before?.lines ?? []},{id:selected.key+'/B',lines:selected.after?.lines ?? []}
+  ), [selected]);
+  const [focus, setFocus] = useState({key:'',index:0,nonce:0});
+  const activeLineChange = focus.key === selected?.key && pageDiff?.changes[focus.index] ? focus.index : 0;
+  function focusChange(index:number) {
+    if (selected) setFocus(f=>({key:selected.key,index,nonce:f.nonce+1}));
+  }
   function select(key: string) {
     if (onlyChanged && !visiblePages.some(p => p.key === key)) setOnlyChanged(false);
     setSelectedKey(key);
+    setFocus(f=>({key,index:0,nonce:f.nonce+1}));
   }
   const nextIndex = changes.findIndex(page => page.index >= selected?.index);
   const previous = changes[(nextIndex < 0 ? changes.length : nextIndex) - 1];
@@ -44,7 +54,7 @@ export function usePageComparison(left?: DocumentVersion, right?: DocumentVersio
   const position = changes.indexOf(selected);
 
   return {
-    pages, changes, visiblePages, onlyChanged, setOnlyChanged, selected, select,
+    pageDiff, activeLineChange, focusChange, focusNonce:focus.nonce, pages, changes, visiblePages, onlyChanged, setOnlyChanged, selected, select,
     pagerInfo: {
       show: changes.length > 0, text: `${position < 0 ? '–' : position + 1} / ${changes.length}`,
       canPrev: !!previous, canNext: !!next,

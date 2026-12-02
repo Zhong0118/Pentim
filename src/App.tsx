@@ -75,7 +75,7 @@ export function App() {
         leftPrimary={imports.ocrProgress ?? (
           view === 'folder' ? '目录对比' : view === 'home'
             ? imports.busy ? '正在读取版本…' : '就绪 · 单窗口专注一组比较'
-            : `自动识别：${versions[0]?.formatLabel ?? '纯文本'}`
+            : comparison.mixedBody ? '跨格式对比 · 已自动提取正文' : `自动识别：${versions[0]?.formatLabel ?? '纯文本'}`
         )}
         leftSecondary={
           view === 'folder' ? '递归比较目录与文件内容' : view === 'home'
@@ -97,7 +97,7 @@ export function App() {
       {preferences.settingsOpen && <SettingsDialog
         open={preferences.settingsOpen}
         onOpenChange={preferences.setSettingsOpen}
-        settings={preferences.settings}
+        settings={preferences.settings} clearCache={review.clearCache}
         onSave={preferences.saveSettings}
       />}
 

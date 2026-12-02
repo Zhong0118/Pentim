@@ -39,6 +39,18 @@ function readSheet(name: string, sheet: WorkSheet): WorkbookSheet {
 
 export async function readWorkbook(file: File): Promise<WorkbookSheet[]> {
   try {
+    const ext = file.name.split('.').pop()?.toLowerCase();
+    if (ext === 'csv' || ext === 'tsv') {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const encoding = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le'
+        : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : 'utf-8';
+      const text = new TextDecoder(encoding).decode(bytes).replace(/\r\n?/g, '\n');
+      // An explicit separator directive keeps SheetJS from sniffing literal XML/HTML cells as a different format.
+      const sep = ext === 'tsv' ? '\t' : ',';
+      const input = /^sep=.\n/i.test(text) ? text : 'sep='+sep+'\n'+text;
+      const book = read(input, { type: 'string', FS: sep, raw: true });
+      return [{ ...readSheet('Sheet1', book.Sheets[book.SheetNames[0]] ?? {}), sourceLines: text.split('\n') }];
+    }
     const bytes = new Uint8Array(await file.arrayBuffer());
     const zip = bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 3 && bytes[3] === 4;
     const ole = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1].every((b, i) => bytes[i] === b);

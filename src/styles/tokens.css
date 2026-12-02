@@ -5,6 +5,8 @@
 :root {
   color-scheme: light;
   --on-blue: #fff;
+  --source-add-mark: color-mix(in srgb, var(--add-ink) 24%, transparent);
+  --source-del-mark: color-mix(in srgb, var(--del-ink) 24%, transparent);
   --chrome: #F3F2EE;
   --sidebar: #F6F5F2;
   --surface: #FCFBFA;

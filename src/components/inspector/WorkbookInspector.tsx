@@ -38,7 +38,7 @@ export function WorkbookInspector({ comparison, review }: { comparison: Workbook
             <div className="flex gap-2">
               <MarkButtons mark={marks[key]} onToggle={mark => handleToggleMark(key, mark)} />
             </div>
-            <ExcerptExplanation review={review} id={key} excerpt={() => `原内容：${cellText(active.before)}\n新内容：${cellText(active.after)}`}/>
+            <ExcerptExplanation review={review} left={cellText(active.before)} right={cellText(active.after)}/>
           </>
         ) : <p className="text-[var(--text-2)]">本表没有待审阅的单元格</p>}
       </div>

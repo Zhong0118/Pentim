@@ -1,5 +1,8 @@
+import { useEffect, useRef } from 'react';
+import type { Review } from '../../workspace/useReview';
+import { ExcerptExplanation } from './ExcerptExplanation';
 import { Copy } from 'lucide-react';
-import type { AiExplanation, FilterKind, PairDiffResult, ReviewMark } from '../../types/pentim';
+import type { FilterKind, PairDiffResult, ReviewMark } from '../../types/pentim';
 import { ChangeItem } from './ChangeItem';
 import { ReviewProgress } from './ReviewControls';
 
@@ -11,17 +14,20 @@ interface PairInspectorProps {
   onSelectChange: (idx: number) => void;
   marks: Record<string, ReviewMark>;
   onToggleMark: (sig: string, mark: ReviewMark) => void;
-  aiMap: Record<string, AiExplanation>;
-  onRequestAi: (sig: string, combinedText: string) => void;
+  review: Review;
   onCopySummary: () => void;
   onJumpNextUnjudged: () => void;
 }
 
 export function PairInspector({
   diff, filter, onFilterChange, activeChangeIdx, onSelectChange, marks, onToggleMark,
-  aiMap, onRequestAi, onCopySummary, onJumpNextUnjudged,
+  review, onCopySummary, onJumpNextUnjudged,
 }: PairInspectorProps) {
   const changes = diff?.changes ?? [];
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    list.current?.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest' });
+  }, [activeChangeIdx, diff]);
   const counts = { all: changes.length, m: 0, a: 0, d: 0 };
   for (const c of changes) counts[c.kind]++;
 
@@ -81,7 +87,7 @@ export function PairInspector({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div ref={list} className="min-h-0 flex-1 overflow-auto">
         {visible.length === 0 ? (
           <div className="px-3.5 py-5 text-[12.5px]" style={{ color: 'var(--text-3)' }}>
             当前筛选下没有变化。
@@ -93,10 +99,9 @@ export function PairInspector({
               change={change}
               selected={change.index === activeChangeIdx}
               mark={marks[change.sig]}
-              ai={aiMap[change.sig]}
+              explanation={<ExcerptExplanation review={review} left={change.leftText} right={change.rightText}/>}
               onSelect={() => onSelectChange(change.index)}
               onToggleMark={mark => onToggleMark(change.sig, mark)}
-              onRequestAi={() => onRequestAi(change.sig, `原文：\n${change.leftText}\n修订：\n${change.rightText}`)}
             />
           ))
         )}

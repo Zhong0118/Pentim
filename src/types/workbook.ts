@@ -12,5 +12,6 @@ export interface SheetRow {
 
 export interface WorkbookSheet {
   name: string;
+  sourceLines?: string[];
   rows: SheetRow[];
 }

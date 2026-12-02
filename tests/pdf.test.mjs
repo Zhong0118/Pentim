@@ -96,7 +96,7 @@ test('按 PDF 文件头识别，中文字体和同一行的多个文字片段组
   assert.deepEqual(progress, ['正在识别「原稿」第 3 / 3 页', null]);
   assert.match(v.pages[2].lines.join(' '), /FOR REVIEW/i);
   assert.equal(checkCompatibility([v, await fixture('revised.pdf')]), null);
-  assert.match(checkCompatibility([v, await fixture('base.pptx')]), /跨类型/);
+  assert.equal(checkCompatibility([v, await fixture('base.pptx')]), null);
 });
 
 test('真实 PDF 插页、原生改字与扫描页改字分别标注，反向比较显示删页', async () => {
@@ -135,4 +135,26 @@ test('相邻字段的单字符扫描值参与比较，带字徽标的更换跳�
     const box = version.pdfLayout[0][1];
     assert.ok(box.left > 0.30 && box.right < 0.40 && box.top < box.bottom);
   }
+});
+
+test('手动 OCR 只重跑指定物理页，返回同一页的正文与可定位边界框', async () => {
+  const { readPdfPages } = await import('../src/lib/formats/pdf.ts');
+  const name = 'mixed-revised.pdf';
+  const file = new File([await readFile(new URL('./fixtures/' + name, import.meta.url))], name);
+  const progress = [],
+    layouts = [];
+  const pages = await readPdfPages(
+    file,
+    (msg) => progress.push(msg),
+    (boxes) => layouts.push(boxes),
+    1,
+  );
+  assert.equal(pages.length, 1);
+  assert.equal(pages[0].ocr, 'recognized');
+  assert.equal(pages[0].bodyTitle, '交付清单');
+  assert.ok(pages[0].lines.includes('项目预算 120 元'));
+  assert.equal(layouts.length, 1);
+  assert.equal(layouts[0].length, pages[0].lines.length);
+  assert.ok(layouts[0].every((b) => b.right > b.left && b.bottom > b.top));
+  assert.deepEqual(progress, ['正在识别「mixed-revised.pdf」第 2 / 4 页', null]);
 });

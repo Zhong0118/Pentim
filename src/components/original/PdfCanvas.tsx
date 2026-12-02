@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist/types/src/display/api';
 import type { PageBox } from '../../lib/formats/pdfText';
+import { LineTargets, type LineBox, type LineFocus } from './LineTargets';
 
-interface Props { file: File; page: number; width?: number; boxes?: PageBox[]; side?: 'before' | 'after'; onBitmap?: (url: string) => void; onFailure?: () => void }
-export function PdfCanvas({ file, page, width = 1250, boxes, side, onBitmap, onFailure }: Props) {
+interface Props extends LineFocus { file: File; page: number; width?: number; boxes?: LineBox[]; contextBox?: PageBox; side?: 'before' | 'after'; onBitmap?: (url: string) => void; onFailure?: () => void }
+export function PdfCanvas({ file, page, width = 1250, boxes, contextBox, side, onBitmap, onFailure, active, nonce, selectLine }: Props) {
   const mount = useRef<HTMLDivElement>(null);
   const [pdf, setPdf] = useState<PDFDocumentProxy>();
   const [error, setError] = useState(false);
@@ -43,7 +44,5 @@ export function PdfCanvas({ file, page, width = 1250, boxes, side, onBitmap, onF
     return () => { live = false; render?.cancel(); host.replaceChildren(); };
   }, [pdf, page, width, onBitmap, onFailure]);
   return <div className="pdf-page"><div ref={mount}/>{error && <span>此页无法预览</span>}
-    {rendered === page && boxes?.filter(b => Number.isFinite(b.left)).map((b, i) =>
-      <span key={i} className="pdf-mark" data-side={side} aria-label={side === 'before' ? '原文改动行' : '修订改动行'}
-        style={{ left: 100*b.left+'%', top: 100*b.top+'%', width: 100*(b.right-b.left)+'%', height: 100*(b.bottom-b.top)+'%' }}/>)}</div>;
+    {rendered === page && boxes && <LineTargets contextBox={contextBox} boxes={boxes} side={side} active={active} nonce={nonce} selectLine={selectLine}/>}</div>;
 }

@@ -112,13 +112,6 @@ export interface OverviewResult {
   perVersionChangeCount: Record<string, number>;
 }
 
-export interface AiExplanation {
-  status: 'loading' | 'done';
-  reason?: string;
-  check?: string;
-  note?: string;
-}
-
 export interface ProviderConfig {
   baseUrl: string;
   model: string;
