@@ -4,7 +4,13 @@ export interface FormatInfo {
   family: FormatFamily;
   label: string;
   engineHint: string;
+  imageMime?: string;
 }
+
+const IMAGE_MIMES = new Map([
+  ['png', 'image/png'], ['jpg', 'image/jpeg'], ['jpeg', 'image/jpeg'],
+  ['webp', 'image/webp'], ['gif', 'image/gif'], ['svg', 'image/svg+xml'],
+]);
 
 const CODE_LABELS: Record<string, string> = {
   ts: 'TypeScript',
@@ -29,27 +35,43 @@ const CODE_LABELS: Record<string, string> = {
   h: 'C/C++ Header',
 };
 
-export function detectFormat(name: string, magicMime?: string | null): FormatInfo {
-  const ext = (name.includes('.') ? name.split('.').pop() || '' : '').toLowerCase();
+export function sniffMime(header: Uint8Array): string | undefined {
+  const prefix = String.fromCharCode(...header);
+  if (prefix.startsWith('\x89PNG\r\n\x1a\n')) return 'image/png';
+  if (prefix.startsWith('\xff\xd8\xff')) return 'image/jpeg';
+  if (prefix.startsWith('GIF87a') || prefix.startsWith('GIF89a')) return 'image/gif';
+  if (prefix.startsWith('RIFF') && prefix.slice(8, 12) === 'WEBP') return 'image/webp';
+  if (prefix.startsWith('%PDF-')) return 'application/pdf';
+  if (prefix.startsWith('PK\x03\x04')) return 'application/zip';
+}
 
-  if (
-    magicMime?.startsWith('image/') ||
-    ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'].includes(ext)
-  ) {
+export function fileExtension(name: string): string {
+  const dot = name.lastIndexOf('.');
+  return dot < 0 ? '' : name.slice(dot + 1).toLowerCase();
+}
+
+export function detectFormat(name: string, magicMime?: string | null): FormatInfo {
+  const ext = fileExtension(name);
+  const imageMime = magicMime?.startsWith('image/') ? magicMime : IMAGE_MIMES.get(ext);
+  if (imageMime) {
     const label = ext ? `${ext.toUpperCase()} 图片` : '图片';
-    return { family: 'image', label, engineHint: '像素画布比对' };
+    return { family: 'image', label, imageMime, engineHint: '像素画布比对' };
   }
 
   if (magicMime === 'application/pdf' || ext === 'pdf') {
-    return { family: 'pdf', label: 'PDF 文档', engineHint: '待接入 pdfjs-dist' };
+    return { family: 'pdf', label: 'PDF 正文', engineHint: 'PDF.js 逐页提取正文' };
   }
 
   if (ext === 'docx' || ext === 'doc') {
-    return { family: 'word', label: 'Word 文档', engineHint: '待接入 mammoth' };
+    return { family: 'word', label: 'Word 正文', engineHint: 'Mammoth 正文提取' };
   }
 
   if (ext === 'xlsx' || ext === 'xls') {
-    return { family: 'table', label: 'Excel 表格', engineHint: '待接入 xlsx' };
+    return { family: 'table', label: 'Excel 表格', engineHint: '按工作表比较单元格' };
+  }
+
+  if (ext === 'pptx' || ext === 'ppt') {
+    return { family: 'presentation', label: 'PPT 正文', engineHint: '按页对比' };
   }
 
   if (ext === 'csv' || ext === 'tsv') {
@@ -80,9 +102,9 @@ export function checkCompatibility(versions: DocumentVersion[]): string | null {
     const labels = [...new Set(versions.map((v) => v.formatLabel))].join('、');
     return `检测到跨类型文件（${labels}），无法直接并排比对，请放入同一类文件。`;
   }
-  const fam = versions[0].family;
-  if (fam === 'pdf' || fam === 'word' || fam === 'table') {
-    return `已自动识别为 ${versions[0].formatLabel}；当前脚手架已接通文本/Markdown/代码与图片对比，${versions[0].formatLabel} 专用解析引擎（${detectFormat(versions[0].name).engineHint}）将在下一阶段接入。`;
-  }
   return null;
+}
+
+export function isPagedFormat(family: FormatFamily): family is 'presentation' | 'pdf' {
+  return family === 'presentation' || family === 'pdf';
 }

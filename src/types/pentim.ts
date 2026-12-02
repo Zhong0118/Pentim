@@ -1,4 +1,18 @@
-export type FormatFamily = 'text' | 'image' | 'pdf' | 'word' | 'table';
+import type { WorkbookSheet } from './workbook';
+
+export type FormatFamily = 'text' | 'image' | 'pdf' | 'word' | 'presentation' | 'table';
+
+export interface PageBody {
+  /** Persistent identity, when supplied by the file format. */
+  id?: number;
+  creationId?: string;
+  lines: string[];
+  ocr?: 'recognized' | 'empty' | 'failed';
+  /** First scanned body line on mixed PDFs, for page navigation and pairing. */
+  bodyTitle?: string;
+}
+
+export interface SlideBody extends PageBody { id: number }
 
 export type TextCompareMode = 'ov' | 'split' | 'uni';
 export type ImageCompareMode = 'split' | 'curtain' | 'pixel';
@@ -16,8 +30,19 @@ export interface DocumentVersion {
   formatLabel: string;
   family: FormatFamily;
   lines?: string[];
+  slides?: SlideBody[];
+  pages?: PageBody[];
+  sheets?: WorkbookSheet[];
   dataUrl?: string;
   path?: string;
+  file?: File;
+  pdfLayout?: import('../lib/formats/pdfText').PageBox[][];
+}
+
+export interface ImageStats {
+  width: number;
+  height: number;
+  diffPercent: number;
 }
 
 export interface InlineSegment {
@@ -38,7 +63,7 @@ export interface DiffRow {
 export interface DiffChange {
   index: number;
   kind: 'm' | 'a' | 'd';
-  /** Directional signature: `${leftId}>${rightId}§...` so swapping sides never collides */
+  /** Identifies this occurrence within an ordered pair of imported versions. */
   sig: string;
   rows: number[];
   summary: string;

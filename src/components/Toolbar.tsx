@@ -1,3 +1,4 @@
+import { isPagedFormat } from '../lib/format';
 import { Toggle } from '@base-ui/react/toggle';
 import { ToggleGroup } from '@base-ui/react/toggle-group';
 import {
@@ -15,6 +16,7 @@ import { BrandStepIcon } from './BrandMarks';
 interface ToolbarProps {
   view: 'home' | 'compare';
   inTauri: boolean;
+  folderHome: boolean;
   formatLabel: string;
   formatFamily: FormatFamily;
   versionCount: number;
@@ -38,7 +40,7 @@ interface ToolbarProps {
 
 export function Toolbar({
   view,
-  inTauri,
+  inTauri, folderHome,
   formatLabel,
   formatFamily,
   versionCount,
@@ -109,6 +111,8 @@ export function Toolbar({
           <span className="text-[12.5px]" style={{ color: 'var(--text-3)' }}>
             新比较窗口
           </span>
+        ) : isPagedFormat(formatFamily) ? (
+          <span className="text-[12.5px] text-[var(--text-2)]">逐页对照</span>
         ) : formatFamily === 'image' ? (
           <ToggleGroup
             value={[imageMode]}
@@ -152,7 +156,7 @@ export function Toolbar({
             className="inline-flex gap-0.5 rounded-[7px] p-0.5"
             style={{ background: 'var(--seg-bg)' }}
           >
-            {versionCount >= 3 && (
+            {versionCount >= 3 && formatFamily !== 'table' && (
               <Toggle
                 value="ov"
                 className="inline-flex h-6 items-center rounded-[5px] px-3 text-[12.5px] transition-colors data-[pressed]:font-medium"
@@ -174,7 +178,7 @@ export function Toolbar({
                 boxShadow: textMode === 'split' ? 'var(--shadow-sm)' : 'none',
               }}
             >
-              并排
+              {formatFamily === 'table' ? '单元格表' : '并排'}
             </Toggle>
             <Toggle
               value="uni"
@@ -185,7 +189,7 @@ export function Toolbar({
                 boxShadow: textMode === 'uni' ? 'var(--shadow-sm)' : 'none',
               }}
             >
-              合并校对
+              {formatFamily === 'table' ? '纯文本' : '合并校对'}
             </Toggle>
           </ToggleGroup>
         )}
@@ -202,9 +206,9 @@ export function Toolbar({
               style={{ color: 'var(--text-2)' }}
             >
               <FilePlus2 size={15} strokeWidth={1.75} />
-              <span>打开文件</span>
+              <span>{folderHome ? '打开文件夹' : '打开文件'}</span>
             </button>
-            <button
+            {!folderHome && <button
               type="button"
               onClick={onPasteClipboard}
               className="inline-flex h-7 items-center gap-1.5 rounded-[6px] px-2 text-[12.5px] transition-colors hover:bg-[var(--surface-hover)] active:scale-[0.97]"
@@ -212,7 +216,7 @@ export function Toolbar({
             >
               <ClipboardPaste size={15} strokeWidth={1.75} />
               <span>粘贴文本</span>
-            </button>
+            </button>}
           </>
         ) : (
           <>

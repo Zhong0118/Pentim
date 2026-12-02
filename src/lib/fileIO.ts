@@ -1,15 +1,8 @@
 import type { DocumentVersion } from '../types/pentim';
-import { detectFormat } from './format';
+import { detectFormat, fileExtension, sniffMime } from './format.ts';
+import { readImageUrl } from './formats/image.ts';
 
-interface TauriFilePayload {
-  name: string;
-  path: string;
-  size: number;
-  ext: string;
-  magicMime: string | null;
-  text: string | null;
-  dataUrl: string | null;
-}
+type ImportProgress = (message: string | null) => void;
 
 let seq = 1;
 const nextId = () => `ver-${Date.now().toString(36)}-${seq++}`;
@@ -28,70 +21,32 @@ function parentFolderHint(fullPath: string): string {
   return '本地文件';
 }
 
-export async function readTauriPath(filePath: string): Promise<DocumentVersion> {
+export async function readTauriPath(filePath: string, onProgress?: ImportProgress): Promise<DocumentVersion> {
   const { invoke } = await import('@tauri-apps/api/core');
-  const payload = await invoke<TauriFilePayload>('read_local_file', { path: filePath });
-  const fmt = detectFormat(payload.name, payload.magicMime);
-  return {
-    id: nextId(),
-    name: payload.name,
-    source: parentFolderHint(payload.path),
-    sizeBytes: payload.size,
-    ext: payload.ext,
-    formatLabel: fmt.label,
-    family: fmt.family,
-    lines: payload.text != null ? normalizeLines(payload.text) : undefined,
-    dataUrl: payload.dataUrl ?? undefined,
-    path: payload.path,
-  };
+  const bytes = await invoke<ArrayBuffer | number[]>('read_local_file', { path: filePath });
+  const buffer = Array.isArray(bytes) ? Uint8Array.from(bytes) : bytes;
+  const name = filePath.split('/').pop() || '未命名文件';
+  const version = await readBrowserFile(new File([buffer], name), onProgress);
+  return { ...version, source: parentFolderHint(filePath), path: filePath };
 }
 
-export async function pickLocalFilesTauri(multiple: boolean): Promise<DocumentVersion[]> {
+export async function pickLocalFilesTauri(multiple: boolean, onProgress?: ImportProgress, accept = ''): Promise<DocumentVersion[]> {
   const { open } = await import('@tauri-apps/plugin-dialog');
-  const selected = await open({ multiple, directory: false });
+  const extensions = accept.split(',').map(ext => ext.replace(/^\./, '')).filter(Boolean);
+  const selected = await open({ multiple, directory: false,
+    filters: extensions.length ? [{ name: extensions.join(' / ').toUpperCase(), extensions }] : undefined });
   if (!selected) return [];
   const paths = Array.isArray(selected) ? selected : [selected];
-  return Promise.all(paths.map(readTauriPath));
+  return Promise.all(paths.map(path => readTauriPath(path, onProgress)));
 }
 
-export async function readBrowserFile(file: File): Promise<DocumentVersion> {
-  const fmt = detectFormat(file.name, file.type || null);
-  const ext = (file.name.includes('.') ? file.name.split('.').pop() || '' : '').toLowerCase();
-
-  if (fmt.family === 'image') {
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(new Error('无法读取图片'));
-      reader.readAsDataURL(file);
-    });
-    return {
-      id: nextId(),
-      name: file.name,
-      source: '本地文件',
-      sizeBytes: file.size,
-      ext,
-      formatLabel: fmt.label,
-      family: 'image',
-      dataUrl,
-    };
-  }
-
-  if (fmt.family === 'text') {
-    const text = await file.text();
-    return {
-      id: nextId(),
-      name: file.name,
-      source: '本地文件',
-      sizeBytes: file.size,
-      ext,
-      formatLabel: fmt.label,
-      family: 'text',
-      lines: normalizeLines(text),
-    };
-  }
-
-  return {
+export async function readBrowserFile(file: File, onProgress?: ImportProgress): Promise<DocumentVersion> {
+  const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const mime = sniffMime(header) ?? file.type;
+  const fmt = detectFormat(file.name, mime);
+  const ext = fileExtension(file.name);
+  const version: DocumentVersion = {
+    file,
     id: nextId(),
     name: file.name,
     source: '本地文件',
@@ -100,6 +55,32 @@ export async function readBrowserFile(file: File): Promise<DocumentVersion> {
     formatLabel: fmt.label,
     family: fmt.family,
   };
+
+  if (fmt.family === 'word') {
+    if (ext === 'doc') throw new Error(`${file.name} 是旧版 Word 文件，请另存为 .docx 后比较`);
+    const { readWordBody } = await import('./formats/word.ts');
+    version.lines = await readWordBody(file);
+  } else if (fmt.family === 'pdf') {
+    const { readPdfPages } = await import('./formats/pdf.ts');
+    const layout: NonNullable<DocumentVersion['pdfLayout']> = [];
+    version.pages = await readPdfPages(file, onProgress, boxes => layout.push(boxes));
+    version.pdfLayout = layout;
+  } else if (fmt.family === 'presentation') {
+    if (ext === 'ppt') throw new Error(`${file.name} 是旧版 PowerPoint 文件，请另存为 .pptx 后比较`);
+    const { readSlides } = await import('./formats/presentation.ts');
+    version.slides = await readSlides(file);
+  } else if (fmt.family === 'table') {
+    const { readWorkbook } = await import('./formats/workbook.ts');
+    version.sheets = await readWorkbook(file);
+  } else if (fmt.family === 'image') {
+    version.dataUrl = await readImageUrl(file.slice(0, file.size, fmt.imageMime));
+  } else if (fmt.family === 'text') {
+    if (mime === 'application/zip') {
+      throw new Error(`暂不支持比较 ${file.name}`);
+    }
+    version.lines = normalizeLines(await file.text());
+  }
+  return version;
 }
 
 export function createPastedVersion(text: string, indexLabel: string): DocumentVersion {

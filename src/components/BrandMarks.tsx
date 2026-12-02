@@ -75,9 +75,9 @@ export function VersionTag({ letter, accent = false }: { letter: string; accent?
   );
 }
 
-export function renderMarkdownLine(raw: string, segments?: InlineSegment[]) {
+export function renderMarkdownLine(raw: string, segments?: InlineSegment[], markdownHeadings = true) {
   const segs: InlineSegment[] = segments ?? [{ type: 'e', text: raw }];
-  const headingMatch = raw.match(/^#{1,6}\s/);
+  const headingMatch = markdownHeadings && raw.match(/^#{1,6}\s/);
   const prefixLen = headingMatch ? headingMatch[0].length : 0;
 
   let consumed = 0;

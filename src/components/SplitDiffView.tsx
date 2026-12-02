@@ -3,8 +3,9 @@ import type { DocumentVersion, PairDiffResult } from '../types/pentim';
 import { headingClass, renderMarkdownLine } from './BrandMarks';
 
 interface SplitDiffViewProps {
-  left: DocumentVersion;
-  right: DocumentVersion;
+  left: Pick<DocumentVersion, 'id' | 'lines'>;
+  right: Pick<DocumentVersion, 'id' | 'lines'>;
+  markdownHeadings?: boolean;
   diff: PairDiffResult;
   activeChangeIdx: number;
   flashNonce: number;
@@ -17,6 +18,7 @@ export function SplitDiffView({
   diff,
   activeChangeIdx,
   flashNonce,
+  markdownHeadings = true,
   onSelectChange,
 }: SplitDiffViewProps) {
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -110,9 +112,9 @@ export function SplitDiffView({
                   {leftKind === 'del' ? '−' : ''}
                 </span>
                 <div
-                  className={`min-h-[24px] py-[1.5px] pr-4 pl-0.5 text-[13.5px] leading-[1.64] whitespace-pre-wrap break-words ${headingClass(lt)}`}
+                  className={`min-h-[24px] py-[1.5px] pr-4 pl-0.5 text-[13.5px] leading-[1.64] whitespace-pre-wrap break-words ${markdownHeadings ? headingClass(lt) : ''}`}
                 >
-                  {lt != null ? renderMarkdownLine(lt, row.kind === 'm' ? row.segsA : undefined) : ''}
+                  {lt != null ? renderMarkdownLine(lt, row.kind === 'm' ? row.segsA : undefined, markdownHeadings) : ''}
                 </div>
               </div>
 
@@ -145,9 +147,9 @@ export function SplitDiffView({
                   {rightKind === 'add' ? '+' : ''}
                 </span>
                 <div
-                  className={`min-h-[24px] py-[1.5px] pr-4 pl-0.5 text-[13.5px] leading-[1.64] whitespace-pre-wrap break-words ${headingClass(rt)}`}
+                  className={`min-h-[24px] py-[1.5px] pr-4 pl-0.5 text-[13.5px] leading-[1.64] whitespace-pre-wrap break-words ${markdownHeadings ? headingClass(rt) : ''}`}
                 >
-                  {rt != null ? renderMarkdownLine(rt, row.kind === 'm' ? row.segsB : undefined) : ''}
+                  {rt != null ? renderMarkdownLine(rt, row.kind === 'm' ? row.segsB : undefined, markdownHeadings) : ''}
                 </div>
               </div>
             </div>

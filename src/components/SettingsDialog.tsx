@@ -1,7 +1,7 @@
 import { Dialog } from '@base-ui/react/dialog';
-import { Switch } from '@base-ui/react/switch';
+import { askModel } from '../lib/ai';
 import { X } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { AiProvider, AppSettings, ThemePref } from '../types/pentim';
 
 interface SettingsDialogProps {
@@ -26,18 +26,38 @@ export function SettingsDialog({
   const [draft, setDraft] = useState<AppSettings>(settings);
   const [tab, setTab] = useState<'ai' | 'appearance'>('ai');
 
+  const [probe, setProbe] = useState('');
+  const request = useRef(0);
+  function updateDraft(value: AppSettings) {
+    request.current++;
+    setProbe('');
+    setDraft(value);
+  }
+  async function testConnection() {
+    const id = ++request.current;
+    setProbe('正在测试…');
+    try {
+      await askModel(draft, 'Reply with OK.', true);
+      if (id === request.current) setProbe('连接成功 · 模型已回复');
+    } catch (err) {
+      if (id === request.current) setProbe(err instanceof Error ? err.message : String(err));
+    }
+  }
+
   const handleOpenChange = (next: boolean) => {
-    if (next) setDraft(settings);
+    if (next) updateDraft(settings);
     onOpenChange(next);
   };
 
   const selectProvider = (provider: AiProvider) => {
-    setDraft((prev) => ({
-      ...prev,
+    if (draft.provider === provider) return;
+    updateDraft({
+      ...draft,
+      apiKey: '',
       provider,
       model: PROVIDER_DEFAULTS[provider].model,
       baseUrl: PROVIDER_DEFAULTS[provider].baseUrl,
-    }));
+    });
   };
 
   return (
@@ -111,7 +131,7 @@ export function SettingsDialog({
                     {(
                       [
                         ['claude', 'Claude API'],
-                        ['openai', 'OpenAI 兼容'],
+                        ['openai', 'OpenAI / 中转'],
                         ['ollama', '本地 Ollama'],
                       ] as const
                     ).map(([p, lbl]) => (
@@ -141,7 +161,7 @@ export function SettingsDialog({
                     <input
                       type="password"
                       value={draft.apiKey}
-                      onChange={(e) => setDraft({ ...draft, apiKey: e.target.value })}
+                      onChange={(e) => updateDraft({ ...draft, apiKey: e.target.value })}
                       placeholder={draft.provider === 'claude' ? 'sk-ant-...' : 'sk-...'}
                       className="h-8 rounded-[6px] border px-2.5 text-[12.5px] outline-none focus:border-[var(--blue)]"
                       style={{
@@ -161,7 +181,7 @@ export function SettingsDialog({
                   <input
                     type="text"
                     value={draft.model}
-                    onChange={(e) => setDraft({ ...draft, model: e.target.value })}
+                    onChange={(e) => updateDraft({ ...draft, model: e.target.value })}
                     className="h-8 rounded-[6px] border px-2.5 text-[12.5px] outline-none focus:border-[var(--blue)]"
                     style={{
                       fontFamily: 'var(--mono)',
@@ -174,12 +194,12 @@ export function SettingsDialog({
 
                 <label className="flex flex-col gap-1.5">
                   <span className="text-[12px] font-medium" style={{ color: 'var(--text-2)' }}>
-                    接口地址
+                    接口地址（Base URL）
                   </span>
                   <input
                     type="text"
                     value={draft.baseUrl}
-                    onChange={(e) => setDraft({ ...draft, baseUrl: e.target.value })}
+                    onChange={(e) => updateDraft({ ...draft, baseUrl: e.target.value })}
                     className="h-8 rounded-[6px] border px-2.5 text-[12.5px] outline-none focus:border-[var(--blue)]"
                     style={{
                       fontFamily: 'var(--mono)',
@@ -190,36 +210,11 @@ export function SettingsDialog({
                   />
                 </label>
 
-                <div
-                  className="flex items-center justify-between gap-3 border-t pt-3"
-                  style={{ borderColor: 'var(--border-soft)' }}
-                >
-                  <div>
-                    <div className="text-[12.5px] font-medium">
-                      只发送选中改动与前后 2 段上下文
-                    </div>
-                    <div className="mt-0.5 text-[11.5px]" style={{ color: 'var(--text-3)' }}>
-                      不上传完整文件；未手动点击解读时不发起网络请求
-                    </div>
-                  </div>
-                  <Switch.Root
-                    checked={draft.sendContextOnly}
-                    onCheckedChange={(checked) =>
-                      setDraft({ ...draft, sendContextOnly: checked })
-                    }
-                    className="relative inline-flex h-[17px] w-[30px] shrink-0 items-center rounded-full transition-colors"
-                    style={{
-                      background: draft.sendContextOnly ? 'var(--blue)' : 'var(--border)',
-                    }}
-                  >
-                    <Switch.Thumb
-                      className="block h-[13px] w-[13px] rounded-full bg-white shadow transition-transform"
-                      style={{
-                        transform: draft.sendContextOnly ? 'translateX(15px)' : 'translateX(2px)',
-                      }}
-                    />
-                  </Switch.Root>
+                <div className="flex items-center gap-3">
+                  <button type="button" className="control-button" disabled={probe === '正在测试…'} onClick={testConnection}>测试连接</button>
+                  <span role="status" className="text-[12px]">{probe}</span>
                 </div>
+                <p className="text-[12px] text-[var(--text-2)]">测试仅发送一条探测消息。点击解读时发送选中的原文和修订。</p>
               </>
             ) : (
               <div className="flex flex-col gap-2">
@@ -240,7 +235,7 @@ export function SettingsDialog({
                     <button
                       key={t}
                       type="button"
-                      onClick={() => setDraft({ ...draft, theme: t })}
+                      onClick={() => updateDraft({ ...draft, theme: t })}
                       className="grid h-[28px] place-items-center rounded-[5px] text-center text-[12.5px]"
                       style={{
                         background: draft.theme === t ? 'var(--surface-elev)' : 'transparent',

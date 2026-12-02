@@ -1,0 +1,53 @@
+import { useMemo, useState } from 'react';
+import type { DocumentVersion } from '../types/pentim';
+import { comparePages, hasMissingPdfText } from '../lib/comparison/pages';
+import { isPagedFormat } from '../lib/format';
+
+const statusLabels = { added: '新增页', removed: '删除页', modified: '正文修改', same: '正文相同', unreadable: '正文待核对' };
+const pageNumber = (i: number | null) => i === null ? '—' : `第 ${i + 1} 页`;
+
+export function usePageComparison(left?: DocumentVersion, right?: DocumentVersion) {
+  const [selectedKey, setSelectedKey] = useState('');
+  const pages = useMemo(() => {
+    if (!left || !right || !isPagedFormat(left.family) || left.family !== right.family) return [];
+    const original = left.pages ?? left.slides;
+    const revised = right.pages ?? right.slides;
+    if (!original || !revised) return [];
+    return comparePages(original, revised, left.family).map((pair, index) => {
+      const before = pair.left === null ? undefined : original[pair.left];
+      const after = pair.right === null ? undefined : revised[pair.right];
+      const status = pair.moved
+        ? pair.kind === 'same' ? '调序' : '调序 · ' + statusLabels[pair.kind]
+        : statusLabels[pair.kind];
+      const missingText = left.family === 'pdf' && (hasMissingPdfText(before) || hasMissingPdfText(after));
+      return {
+        key: JSON.stringify([left.family === 'pdf' ? 'pdf' : 'slide', left.id, right.id, pair.left, pair.right]),
+        index, leftIndex: pair.left, rightIndex: pair.right, before, after, status, missingText,
+        changed: pair.moved || (pair.kind !== 'same' && pair.kind !== 'unreadable'),
+        location: `${pageNumber(pair.left)} → ${pageNumber(pair.right)}`,
+        title: after?.bodyTitle || before?.bodyTitle || after?.lines.find(line => line.trim())?.trim()
+          || before?.lines.find(line => line.trim())?.trim() || (missingText ? '无可提取文字' : '无正文'),
+      };
+    });
+  }, [left, right]);
+  const changes = useMemo(() => pages.filter(page => page.changed || page.missingText), [pages]);
+  const selected = pages.find(page => page.key === selectedKey) ?? changes[0] ?? pages[0];
+  const nextIndex = changes.findIndex(page => page.index >= selected?.index);
+  const previous = changes[(nextIndex < 0 ? changes.length : nextIndex) - 1];
+  const next = changes.find(page => page.index > selected?.index);
+  const position = changes.indexOf(selected);
+
+  return {
+    pages, changes, selected, select: setSelectedKey,
+    pagerInfo: {
+      show: changes.length > 0, text: `${position < 0 ? '–' : position + 1} / ${changes.length}`,
+      canPrev: !!previous, canNext: !!next,
+    },
+    stepChange(delta: 1 | -1) {
+      const target = delta > 0 ? next : previous;
+      if (target) setSelectedKey(target.key);
+    },
+  };
+}
+
+export type PageComparison = ReturnType<typeof usePageComparison>;

@@ -1,12 +1,12 @@
 import { MoveHorizontal } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import type { DocumentVersion, ImageCompareMode } from '../types/pentim';
+import type { DocumentVersion, ImageCompareMode, ImageStats } from '../types/pentim';
 
 interface ImageDiffViewProps {
   left: DocumentVersion;
   right: DocumentVersion;
   mode: ImageCompareMode;
-  onStats?: (stats: { width: number; height: number; diffPercent: number }) => void;
+  onStats?: (stats: ImageStats) => void;
 }
 
 export function ImageDiffView({ left, right, mode, onStats }: ImageDiffViewProps) {

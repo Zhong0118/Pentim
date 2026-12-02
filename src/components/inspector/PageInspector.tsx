@@ -1,0 +1,73 @@
+import { ExcerptExplanation } from './ExcerptExplanation';
+import { computePairDiff } from '../../lib/diffEngine';
+import { Copy } from 'lucide-react';
+import type { PageComparison } from '../../workspace/usePageComparison';
+import type { Review } from '../../workspace/useReview';
+import { MarkButtons, ReviewProgress } from './ReviewControls';
+
+interface PageInspectorProps {
+  comparison: PageComparison;
+  review: Review;
+}
+
+export function PageInspector({ comparison, review }: PageInspectorProps) {
+  const { changes, select, selected } = comparison;
+  const { marks, handleToggleMark, handleCopySummary } = review;
+  const okCount = changes.filter(page => marks[page.key] === 'ok').length;
+  const doubtCount = changes.filter(page => marks[page.key] === 'doubt').length;
+
+  const needsCheck = changes.filter(page => page.missingText).length;
+  const changed = changes.filter(page => page.changed).length;
+  return (
+    <aside className="flex min-h-0 flex-col border-l border-[var(--border)] bg-[var(--sidebar)]">
+      <div className="border-b border-[var(--border)] px-3.5 pt-2.5">
+        <div className="flex items-baseline gap-2 text-[12px]">
+          <strong>{needsCheck ? '页面审阅' : '页面改动'}</strong>
+          <span className="text-[var(--text-3)]">{changed} 页{needsCheck ? '改动' : ''}</span>
+          <span className="ml-auto text-[var(--text-2)]">已判断 {okCount + doubtCount} / {changes.length}</span>
+        </div>
+        {needsCheck > 0 && (
+          <p className="mt-1 text-[11.5px] text-[var(--text-2)]">{needsCheck} 组对照页缺少文字，需核对原件</p>
+        )}
+        <ReviewProgress total={changes.length} okCount={okCount} doubtCount={doubtCount} />
+      </div>
+      <div className="min-h-0 flex-1 overflow-auto">
+        {changes.length === 0 && (
+          <p className="p-3.5 text-[12px] text-[var(--text-2)]">各页正文和顺序相同</p>
+        )}
+        {changes.map(page => (
+          <div key={page.key} className="border-b border-[var(--border-soft)]">
+            <button
+              type="button" aria-current={page === selected ? 'true' : undefined}
+              onClick={() => select(page.key)}
+              className="block w-full px-3.5 py-2 text-left hover:bg-[var(--surface-hover)] aria-current:bg-[var(--blue-tint)]"
+            >
+              <span className="flex justify-between gap-2 text-[11.5px] text-[var(--text-2)]">
+                <span>{page.location}</span><span>{page.status}</span>
+              </span>
+              <span className="mt-1 flex items-baseline gap-2 text-[12.5px]">
+                <span className="truncate">{page.title}</span>
+                {marks[page.key] && <span className="ml-auto shrink-0 text-[11.5px]">{marks[page.key] === 'ok' ? '已认可' : '存疑'}</span>}
+              </span>
+            </button>
+            {page === selected && (
+              <div className="flex gap-2 px-3.5 py-1.5">
+                <MarkButtons mark={marks[page.key]} onToggle={mark => handleToggleMark(page.key, mark)} />
+              </div>
+            )}
+            {page === selected && page.changed && !page.missingText && <ExcerptExplanation id={page.key} review={review} excerpt={() => {
+              const diff = computePairDiff({ id: 'a', lines: page.before?.lines ?? [] }, { id: 'b', lines: page.after?.lines ?? [] });
+              return [page.status, ...diff.changes.map(c => `原文：${c.leftText}\n修订：${c.rightText}`)].join('\n');
+            }}/>}
+          </div>
+        ))}
+      </div>
+      {okCount + doubtCount > 0 && (
+        <button type="button" onClick={handleCopySummary}
+          className="flex items-center justify-center gap-1.5 border-t border-[var(--border)] py-2 text-[12px] hover:bg-[var(--surface-hover)]">
+          <Copy size={13} strokeWidth={1.75} />复制审阅摘要
+        </button>
+      )}
+    </aside>
+  );
+}

@@ -1,8 +1,10 @@
 @import "tailwindcss";
+@import "./workspace.css";
 
 /* Pentim · 叠迹 — A+B 融合全令牌系统（浅色 / 深色） */
 :root {
   color-scheme: light;
+  --on-blue: #fff;
   --chrome: #F3F2EE;
   --sidebar: #F6F5F2;
   --surface: #FCFBFA;
