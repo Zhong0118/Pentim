@@ -1,6 +1,7 @@
 import { Switch } from '@base-ui/react/switch';
+import type { SearchHit } from '../lib/search';
 import { WorkbookGrid } from './WorkbookGrid';
-import { useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import type { ReviewMark } from '../types/pentim';
 import type { SheetDiff } from '../lib/comparison/workbook';
 import type { WorkbookComparison } from '../workspace/useWorkbookComparison';
@@ -14,18 +15,18 @@ const sheetStatus = (s: SheetDiff) =>
 interface WorkbookViewProps {
   comparison: WorkbookComparison;
   plain?: ReactNode;
+  tools:ReactNode; onlyChanges:boolean; setOnlyChanges:(v:boolean)=>void; hit?:SearchHit;
   marks: Record<string, ReviewMark>;
 }
 
-export function WorkbookDiffView({ comparison, plain, marks }: WorkbookViewProps) {
+export function WorkbookDiffView({ comparison, plain, marks, tools, onlyChanges, setOnlyChanges, hit }: WorkbookViewProps) {
   const { sheets, sheet, index, selectSheet, selectChange, reviewKey } = comparison;
-  const [onlyChanges, setOnlyChanges] = useState(false);
   if (!sheet) return null;
   return (
     <>
       {plain ?? (
         <WorkbookGrid
-          sheet={sheet}
+          sheet={sheet} hit={hit}
           index={index}
           onlyChanges={onlyChanges}
           select={selectChange}
@@ -49,14 +50,8 @@ export function WorkbookDiffView({ comparison, plain, marks }: WorkbookViewProps
             ))}
           </Tabs.List>
         </Tabs.Root>
-        {!plain && (
-          <label className="filter-switch">
-            <Switch.Root checked={onlyChanges} onCheckedChange={setOnlyChanges}>
-              <Switch.Thumb />
-            </Switch.Root>
-            只看有改动行
-          </label>
-        )}
+        {!plain && <label className="filter-switch"><Switch.Root checked={onlyChanges} onCheckedChange={setOnlyChanges}><Switch.Thumb/></Switch.Root>只看有改动行</label>}
+        {tools}
       </div>
     </>
   );

@@ -1,3 +1,5 @@
+import { lineOperations, restoreBlankLines } from './lineAlignment.ts';
+import { comparable, type DiffOptions } from './options.ts';
 import { diffArrays } from 'diff';
 import type {
   DiffChange,
@@ -24,11 +26,30 @@ function similarity(aLine: string, bLine: string): number {
   return (2 * equal) / total;
 }
 
-export function buildInlineDiff(aLine: string, bLine: string): {
+export function buildInlineDiff(aLine: string, bLine: string, options: DiffOptions = {}): {
   segsA: InlineSegment[];
   segsB: InlineSegment[];
   merged: InlineSegment[];
 } {
+  if (options.ignoreSpace || options.ignoreCase) {
+    // Compare normalized units but take the rendered characters from each original.
+    const units = (line: string) => options.ignoreSpace ? line.match(/\s*\S|\s+$/gu) ?? [] : tokenize(line);
+    const a = units(aLine), b = units(bLine);
+    const segsA: InlineSegment[] = [], segsB: InlineSegment[] = [], merged: InlineSegment[] = [];
+    let i = 0, j = 0;
+    for (const part of diffArrays(a.map(t => comparable(t,options)), b.map(t => comparable(t,options)))) {
+      const n = part.count;
+      const old = part.added ? '' : a.slice(i,i+n).join('');
+      const next = part.removed ? '' : b.slice(j,j+n).join('');
+      if (!part.added) i += n;
+      if (!part.removed) j += n;
+      const type = part.added ? 'a' : part.removed ? 'd' : 'e';
+      if (old) segsA.push({type: comparable(old,options) ? type : 'e', text:old});
+      if (next) segsB.push({type: comparable(next,options) ? type : 'e', text:next});
+      if (next || (part.removed && comparable(old,options))) merged.push({type: comparable(next || old,options) ? type : 'e', text:next || old});
+    }
+    return {segsA,segsB,merged};
+  }
   const a = tokenize(aLine);
   const b = tokenize(bLine);
   const raw = diffArrays(a, b);
@@ -103,26 +124,12 @@ const truncate = (s: string, max: number) => {
 export function computePairDiff(
   left: Pick<DocumentVersion, 'id' | 'lines'>,
   right: Pick<DocumentVersion, 'id' | 'lines'>,
+  options: DiffOptions = {},
 ): PairDiffResult {
   const a = left.lines ?? [];
   const b = right.lines ?? [];
-  const parts = diffArrays(a, b);
-
-  // Convert jsdiff array chunks into indexed ops
-  const ops: Array<{ op: 'e' | 'd' | 'a'; li: number | null; ri: number | null }> = [];
-  let li = 0;
-  let ri = 0;
-  for (const part of parts) {
-    if (part.removed) {
-      for (let k = 0; k < part.value.length; k++) ops.push({ op: 'd', li: li++, ri: null });
-    } else if (part.added) {
-      for (let k = 0; k < part.value.length; k++) ops.push({ op: 'a', li: null, ri: ri++ });
-    } else {
-      for (let k = 0; k < part.value.length; k++) ops.push({ op: 'e', li: li++, ri: ri++ });
-    }
-  }
-
-  const rows: DiffRow[] = [];
+  const ops = lineOperations(a,b,options);
+  let rows: DiffRow[] = [];
   let cursor = 0;
   while (cursor < ops.length) {
     if (ops[cursor].op === 'e') {
@@ -156,7 +163,7 @@ export function computePairDiff(
       for (const di of dels) {
         if (!a[di].trim()) continue;
         for (let q = from; q < adds.length; q++) {
-          if (b[adds[q]].trim() && similarity(a[di], b[adds[q]]) >= 0.35) {
+          if (b[adds[q]].trim() && similarity(comparable(a[di], options), comparable(b[adds[q]], options)) >= 0.35) {
             pairs.set(di, q);
             from = q + 1;
             break;
@@ -173,7 +180,7 @@ export function computePairDiff(
           rows.push({ kind: 'a', leftIdx: null, rightIdx: adds[j], changeIdx: null });
           j++;
         }
-        const inline = buildInlineDiff(a[di], b[adds[q]]);
+        const inline = buildInlineDiff(a[di], b[adds[q]], options);
         rows.push({
           kind: 'm',
           leftIdx: di,
@@ -194,13 +201,15 @@ export function computePairDiff(
     }
   }
 
+  if (options.ignoreSpace) rows = restoreBlankLines(rows,a.length,b.length);
+
   // Group contiguous non-empty change blocks; ignore trailing blank-only noise in labels
   const changes: DiffChange[] = [];
   let active: { kind: 'm' | 'a' | 'd'; rows: number[] } | null = null;
 
   rows.forEach((row, idx) => {
     if (row.kind === 's') {
-      active = null;
+      if (!options.ignoreSpace || (row.leftIdx !== null && a[row.leftIdx].trim())) active = null;
       return;
     }
     if (row.kind === 'm' || !active || active.kind !== row.kind) {

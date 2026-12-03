@@ -1,3 +1,4 @@
+import { comparable, type DiffOptions } from './options.ts';
 import type { SheetCell, SheetRow, WorkbookSheet } from '../../types/workbook';
 import { alignKeyedRows, alignSheetRows } from './sheetRows.ts';
 import { buildInlineDiff } from './pairDiff.ts';
@@ -135,16 +136,35 @@ function markReorderedRows(rows: GridRow[]) {
   }
 }
 
-function compareSheet(before?: WorkbookSheet, after?: WorkbookSheet, byAddress = false): SheetDiff {
+function compareSheet(before?: WorkbookSheet, after?: WorkbookSheet, byAddress = false, options: DiffOptions = {}): SheetDiff {
   const a = before?.rows ?? [],
     b = after?.rows ?? [];
-  const { columns, key, header } = sheetColumns(a, b, byAddress);
+  // Match normalized keys without replacing the original values shown in cells or reports.
+  const originals = new Map<SheetRow,SheetRow>();
+  function normalized(rows:SheetRow[]) {
+    if (!options.ignoreSpace && !options.ignoreCase) return rows;
+    return rows.map(row => {
+      const copy = {...row, cells:row.cells.map(cell=>({...cell,value:comparable(cell.value,options)}))};
+      originals.set(copy,row);
+      return copy;
+    });
+  }
+  const na = normalized(a), nb = normalized(b);
+  const { columns, key, header } = sheetColumns(na, nb, byAddress);
+  if (header && (na !== a || nb !== b)) {
+    const labelsA = new Map(a[0]?.cells.map(c => [c.column,c.value]));
+    const labelsB = new Map(b[0]?.cells.map(c => [c.column,c.value]));
+    for (const col of columns) col.label = labelsB.get(col.after!) || labelsA.get(col.before!) || col.label;
+  }
   const mixedCellTypes = !!before?.sourceLines !== !!after?.sourceLines;
-  const pairs = byAddress
-    ? rowsByNumber(a, b)
+  const aligned = byAddress
+    ? rowsByNumber(na, nb)
     : key
-      ? [{ before: a[0], after: b[0] }, ...alignKeyedRows(a.slice(1), b.slice(1), key[1], key[0], mixedCellTypes)]
-      : alignSheetRows(a, b);
+      ? [{ before: na[0], after: nb[0] }, ...alignKeyedRows(na.slice(1), nb.slice(1), key[1], key[0], mixedCellTypes)]
+      : alignSheetRows(na, nb);
+  const pairs = originals.size ? aligned.map(p => ({
+    before:p.before && originals.get(p.before), after:p.after && originals.get(p.after),
+  })) : aligned;
   const leftCols = new Map<number, number>(),
     rightCols = new Map<number, number>();
   columns.forEach((col, i) => {
@@ -174,10 +194,12 @@ function compareSheet(before?: WorkbookSheet, after?: WorkbookSheet, byAddress =
     const start = changes.length;
     for (const [, cell] of [...cells].sort(([x], [y]) => x - y)) {
       const { before: l, after: r } = cell;
-      if (l && r && l.value === r.value && (mixedCellTypes || l.type === r.type)) continue;
+      const single = l ?? r;
+      if (options.ignoreSpace && pair.before && pair.after && (!l || !r) && single?.type === 'text' && !single.value.trim()) continue;
+      if (l && r && comparable(l.value,options) === comparable(r.value,options) && (mixedCellTypes || l.type === r.type)) continue;
       cell.changeIndex = changes.length;
       changes.push(cell);
-      if (l && r && l.value !== r.value) cell.segments = buildInlineDiff(l.value, r.value).merged;
+      if (l && r && l.value !== r.value) cell.segments = buildInlineDiff(l.value, r.value,options).merged;
     }
     return {
       fromRow,
@@ -202,7 +224,7 @@ function compareSheet(before?: WorkbookSheet, after?: WorkbookSheet, byAddress =
   };
 }
 
-export function compareWorkbooks(before: WorkbookSheet[], after: WorkbookSheet[], byAddress = false): SheetDiff[] {
+export function compareWorkbooks(before: WorkbookSheet[], after: WorkbookSheet[], byAddress = false, options: DiffOptions = {}): SheetDiff[] {
   // A delimited file has no worksheet name. Pair it with the first tab when
   // the workbook does not have a matching sheet; keep the remaining tabs visible.
   if (
@@ -210,21 +232,21 @@ export function compareWorkbooks(before: WorkbookSheet[], after: WorkbookSheet[]
     !after.some((s) => s.name.toLowerCase() === before[0].name.toLowerCase()) &&
     after.length
   )
-    return after.map((sheet, i) => compareSheet(i === 0 ? before[0] : undefined, sheet, byAddress));
+    return after.map((sheet, i) => compareSheet(i === 0 ? before[0] : undefined, sheet, byAddress, options));
   if (
     after[0]?.sourceLines &&
     !before.some((s) => s.name.toLowerCase() === after[0].name.toLowerCase()) &&
     before.length
   )
-    return before.map((sheet, i) => compareSheet(sheet, i === 0 ? after[0] : undefined, byAddress));
+    return before.map((sheet, i) => compareSheet(sheet, i === 0 ? after[0] : undefined, byAddress, options));
   const unmatched = new Map(before.map((sheet) => [sheet.name.toLowerCase(), sheet]));
   const sheets = after.map((sheet) => {
     const name = sheet.name.toLowerCase(),
       original = unmatched.get(name);
     unmatched.delete(name);
-    return compareSheet(original, sheet, byAddress);
+    return compareSheet(original, sheet, byAddress, options);
   });
-  for (const removed of unmatched.values()) sheets.push(compareSheet(removed, undefined, byAddress));
+  for (const removed of unmatched.values()) sheets.push(compareSheet(removed, undefined, byAddress, options));
   return sheets;
 }
 

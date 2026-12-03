@@ -1,4 +1,5 @@
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { pdfStructure } from './pdfStructure.ts';
 import { pdfTextLines, type PageBox, type PdfCanvasFactory } from './pdfText.ts';
 import { findPdfScan } from './pdfMixedPage.ts';
 import type { PageBody } from '../../types/pentim';
@@ -32,7 +33,10 @@ export async function readPdfPages(file: File, onProgress?: (message: string | n
       const page = await pdf.getPage(i);
       try {
         // A damaged text layer can still have a readable rendered page.
-        const native = await page.getTextContent().then(text => pdfTextLines(text, page.getViewport({ scale: 1 })), () => []);
+        const text = await page.getTextContent({includeMarkedContent:true}).catch(() => undefined);
+        const native = text ? pdfTextLines(text,page.getViewport({scale:1})) : [];
+        const structure = text?.items.some(item => 'id' in item && item.id)
+          ? pdfStructure(await page.getStructTree().catch(() => null),text.items) : {};
         let scan: Awaited<ReturnType<typeof findPdfScan>>;
         try {
           scan = await findPdfScan(page, native, factory);
@@ -40,18 +44,29 @@ export async function readPdfPages(file: File, onProgress?: (message: string | n
           // A broken image stream must not discard the readable text or the other pages.
           if (native.length) {
             onLayout?.(native);
-            pages.push({ lines: native.map(line => line.text), ocr: 'failed' });
+            pages.push({ ...structure, lines: native.map(line => line.text), ocr: 'failed' });
             continue;
           }
           scan = 'full-page';
         }
         if (!scan) {
           onLayout?.(native);
-          pages.push({ lines: native.map(line => line.text) });
+          pages.push({ ...structure, lines: native.map(line => line.text) });
         } else {
           ocr ??= (await import('./pdfOcr.ts')).openPdfOcr(factory, onProgress);
           const message = `正在识别「${file.name}」第 ${i} / ${pdf.numPages} 页`;
-          pages.push(await ocr.read(page, message, scan === 'full-page' ? undefined : scan, onLayout));
+          let layout:PageBox[] = [];
+          const body = await ocr.read(page, message, scan === 'full-page' ? undefined : scan, boxes => {layout=boxes; onLayout?.(boxes);});
+          if (structure.paragraphs) {
+            const nativeIndex = new Map(native.map((box,n) => [box as PageBox,n]));
+            layout.forEach((box,n) => {
+              const i = nativeIndex.get(box);
+              if (i === undefined) return;
+              if (structure.headings?.[i]) (body.headings ??= {})[n] = structure.headings[i];
+              if (structure.paragraphs?.[i] !== undefined) (body.paragraphs ??= {})[n] = structure.paragraphs[i];
+            });
+          }
+          pages.push(body);
         }
       } finally {
         page.cleanup();

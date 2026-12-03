@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { ExcerptExplanation } from './ExcerptExplanation';
 import { FileLabel } from '../FileLabel';
-import { Copy } from 'lucide-react';
 import type { PageComparison } from '../../workspace/usePageComparison';
 import type { Review } from '../../workspace/useReview';
 import { MarkButtons, ReviewProgress } from './ReviewControls';
@@ -13,7 +12,7 @@ interface PageInspectorProps {
 
 export function PageInspector({ comparison, review }: PageInspectorProps) {
   const { changes, select, selected, pageDiff, activeLineChange, focusChange } = comparison;
-  const { marks, handleToggleMark, handleCopySummary } = review;
+  const { marks, handleToggleMark } = review;
   const okCount = changes.filter(page => marks[page.key] === 'ok').length;
   const doubtCount = changes.filter(page => marks[page.key] === 'doubt').length;
 
@@ -25,7 +24,7 @@ export function PageInspector({ comparison, review }: PageInspectorProps) {
   const needsCheck = changes.filter(page => page.missingText).length;
   const changed = changes.filter(page => page.changed).length;
   return (
-    <aside className="flex min-h-0 flex-col border-l border-[var(--border)] bg-[var(--sidebar)]">
+    <div className="flex min-h-0 flex-col border-l border-[var(--border)] bg-[var(--sidebar)]">
       <div className="border-b border-[var(--border)] px-3.5 pt-2.5">
         <div className="flex items-baseline gap-2 text-[12px]">
           <strong>{needsCheck ? '页面审阅' : '页面改动'}</strong>
@@ -70,12 +69,6 @@ export function PageInspector({ comparison, review }: PageInspectorProps) {
           </div>
         ))}
       </div>
-      {okCount + doubtCount > 0 && (
-        <button type="button" onClick={handleCopySummary}
-          className="flex items-center justify-center gap-1.5 border-t border-[var(--border)] py-2 text-[12px] hover:bg-[var(--surface-hover)]">
-          <Copy size={13} strokeWidth={1.75} />复制审阅摘要
-        </button>
-      )}
-    </aside>
+    </div>
   );
 }

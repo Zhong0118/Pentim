@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Switch } from '@base-ui/react/switch';
 import { pageSource } from '../workspace/usePdfRerun';
 import type { PageComparison } from '../workspace/usePageComparison';
@@ -12,8 +12,8 @@ import type { DocumentVersion } from '../types/pentim';
 
 type Page = PageComparison['pages'][number];
 
-function PageBodyDiff({ page, original, versions, sync, pageDiff:diff, activeLineChange:activeChange, focusChange, focusNonce }: {
-  page:Page; original:boolean; sync:boolean; versions:[DocumentVersion,DocumentVersion];
+function PageBodyDiff({ page, original, versions, sync, changedLinesOnly, pageDiff:diff, activeLineChange:activeChange, focusChange, focusNonce }: {
+  page:Page; original:boolean; sync:boolean; changedLinesOnly:boolean; versions:[DocumentVersion,DocumentVersion];
 } & Pick<PageComparison,'pageDiff'|'activeLineChange'|'focusChange'|'focusNonce'>) {
   const left = {id:page.key+'/A',lines:page.before?.lines ?? []}, right = {id:page.key+'/B',lines:page.after?.lines ?? []};
   if (original) return <OriginalPair sync={sync} left={versions[0]} right={versions[1]} indices={[page.leftIndex,page.rightIndex]} diff={diff}
@@ -32,7 +32,7 @@ function PageBodyDiff({ page, original, versions, sync, pageDiff:diff, activeLin
             return (
               <div key={i} className="whitespace-pre-wrap break-words p-4 text-[13px]">
                 {note && <p className="mb-2 text-[var(--text-2)]">{note}</p>}
-                {side ? side.lines.join('\n') || (!note && '此页无可提取文字') : '此版本无对应页'}
+                <span data-find={page.key+i}>{side ? side.lines.join('\n') || (!note && '此页无可提取文字') : '此版本无对应页'}</span>
               </div>
             );
           })}
@@ -44,21 +44,21 @@ function PageBodyDiff({ page, original, versions, sync, pageDiff:diff, activeLin
     return <p className="p-4 text-[13px] text-[var(--text-3)]">此页没有可比较的正文</p>;
   }
   return (
-    <SplitDiffView
-      left={left} right={right} diff={diff} markdownHeadings={false}
+    <SplitDiffView sync={sync} onlyChanges={changedLinesOnly}
+      prefix={page.key} left={left} right={right} diff={diff} markdownHeadings={false}
       activeChangeIdx={activeChange} flashNonce={focusNonce} onSelectChange={focusChange}
     />
   );
 }
 
-export function PageDiffView({ visiblePages, onlyChanged, setOnlyChanged, selected, select, sourceMode, versions, pdfRerun, ...focus }:
-  PageComparison & { pdfRerun: Comparison['pdfRerun']; sourceMode: Comparison['sourceMode']; versions: [DocumentVersion, DocumentVersion] }) {
+export function PageDiffView({ tools, textSync, changedLinesOnly, visiblePages, onlyChanged, setOnlyChanged, selected, select, sourceMode, versions, pdfRerun, ...focus }:
+  PageComparison & { tools:ReactNode; textSync:boolean; changedLinesOnly:boolean; pdfRerun: Comparison['pdfRerun']; sourceMode: Comparison['sourceMode']; versions: [DocumentVersion, DocumentVersion] }) {
   const [sync,setSync]=useState(true);
   return <>
     {!selected ? <p className="flex-1 p-4 text-[13px]">没有符合筛选条件的页面</p>
       : sourceMode === 'pixels' && selected.leftIndex !== null && selected.rightIndex !== null
         ? <PagePixels key={selected.key} versions={versions} pages={[selected.leftIndex, selected.rightIndex]}/>
-        : <PageBodyDiff sync={sync} {...focus} key={sourceMode === 'body' ? selected.key : 'original'} page={selected} original={sourceMode !== 'body'} versions={versions}/>}
+        : <PageBodyDiff changedLinesOnly={changedLinesOnly} sync={sourceMode==='body' ? textSync : sync} {...focus} key={sourceMode === 'body' ? selected.key : 'original'} page={selected} original={sourceMode !== 'body'} versions={versions}/>}
     {versions[0].family==='pdf' && selected && <div className="pdf-sources">{[selected.before,selected.after].map((page,i)=>{
       if(!page) return <span key={i}/>;
       const physical=(i?selected.rightIndex:selected.leftIndex)!;
@@ -71,7 +71,7 @@ export function PageDiffView({ visiblePages, onlyChanged, setOnlyChanged, select
       {selected && <><SectionPicker label="对照页" value={selected.key} select={select} options={visiblePages.map(p => ({
         key: p.key, label: p.location, detail: p.status + ' · ' + p.title }))}/>
         <span className="truncate">{selected.status}</span></>}
-      <div className="ml-auto"/>
+      <div className="ml-auto"/>{tools}
       {sourceMode==='original' && <label className="filter-switch"><Switch.Root checked={sync} onCheckedChange={setSync}><Switch.Thumb/></Switch.Root>左右同步滚动</label>}
       <label className="filter-switch"><Switch.Root checked={onlyChanged} onCheckedChange={setOnlyChanged}><Switch.Thumb/></Switch.Root>只看有改动页</label>
     </div>

@@ -21,7 +21,7 @@ export function OverviewInspector({
   const row = selectedOverviewRow ?? changedRows[0] ?? null;
 
   return (
-    <aside
+    <div
       className="flex min-h-0 flex-col border-l"
       style={{ background: 'var(--sidebar)', borderColor: 'var(--border)' }}
     >
@@ -144,6 +144,6 @@ export function OverviewInspector({
           </div>
         )}
       </div>
-    </aside>
+    </div>
   );
 }

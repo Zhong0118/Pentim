@@ -3,6 +3,7 @@ import type { DocumentVersion, OverviewResult, PairDiffResult } from '../types/p
 import { headingClass, renderMarkdownLine, versionLetter } from './BrandMarks';
 
 interface UnifiedDiffViewProps {
+  onlyChanges?: boolean;
   versions: DocumentVersion[];
   left: DocumentVersion;
   right: DocumentVersion;
@@ -14,7 +15,7 @@ interface UnifiedDiffViewProps {
 }
 
 export function UnifiedDiffView({
-  versions,
+  versions, onlyChanges = false,
   left,
   right,
   diff,
@@ -74,6 +75,7 @@ export function UnifiedDiffView({
     <div ref={scrollerRef} className="flex min-h-0 flex-1 justify-center overflow-auto px-8 py-4">
       <article className="w-full max-w-[760px] pb-[35vh]">
         {diff.rows.map((row, idx) => {
+          if (onlyChanges && row.kind === 's') return null;
           const isCur = row.changeIdx != null && row.changeIdx === activeChangeIdx;
           const isFirst =
             row.changeIdx != null && !seenFirst.has(row.changeIdx)
@@ -98,9 +100,9 @@ export function UnifiedDiffView({
                 </span>
                 <span />
                 <div
-                  className={`min-h-[24px] text-[14px] leading-[1.78] whitespace-pre-wrap break-words ${headingClass(lt)}`}
+                  data-find="" className={`min-h-[24px] text-[14px] leading-[1.78] whitespace-pre-wrap break-words ${headingClass(lt)}`}
                 >
-                  {lt != null ? renderMarkdownLine(lt) : ''}
+                  {renderMarkdownLine(rt ?? lt ?? '')}
                 </div>
               </div>
             );
@@ -149,7 +151,7 @@ export function UnifiedDiffView({
                     −
                   </span>
                   <div
-                    className={`min-h-[24px] text-[14px] leading-[1.78] whitespace-pre-wrap break-words ${headingClass(lt)}`}
+                    data-find="" className={`min-h-[24px] text-[14px] leading-[1.78] whitespace-pre-wrap break-words ${headingClass(lt)}`}
                   >
                     {renderMarkdownLine(lt, row.kind === 'm' ? row.segsA : undefined)}
                   </div>
@@ -174,7 +176,7 @@ export function UnifiedDiffView({
                     +
                   </span>
                   <div
-                    className={`min-h-[24px] text-[14px] leading-[1.78] whitespace-pre-wrap break-words ${headingClass(rt)}`}
+                    data-find="" className={`min-h-[24px] text-[14px] leading-[1.78] whitespace-pre-wrap break-words ${headingClass(rt)}`}
                   >
                     {renderMarkdownLine(rt, row.kind === 'm' ? row.segsB : undefined)}
                   </div>

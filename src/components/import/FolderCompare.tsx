@@ -12,13 +12,14 @@ import { VersionTag } from '../BrandMarks';
 const labels = { added: '新增', removed: '删除', modified: '修改', same: '相同', unchecked: '待核对' };
 interface Props {
   sources: FolderPair;
+  initialRows?: FolderRow[];
   active: boolean;
   sidebar: boolean;
   onCompare: (files: DocumentVersion[]) => void;
   onError: (message: string) => void;
 }
 
-export function FolderCompare({ sources, active, sidebar, onCompare, onError }: Props) {
+export function FolderCompare({ sources, initialRows, active, sidebar, onCompare, onError }: Props) {
   const [rows, setRows] = useState<FolderRow[]>();
   const [onlyChanges, setOnlyChanges] = useState(true);
   const [error, setError] = useState('');
@@ -39,7 +40,8 @@ export function FolderCompare({ sources, active, sidebar, onCompare, onError }: 
     let current = true;
     setRows(undefined);
     setError('');
-    compareFolders(...sources).then(
+    const listing = initialRows && !attempt ? Promise.resolve(initialRows) : compareFolders(...sources);
+    listing.then(
       (next) => {
         if (current) setRows(next);
       },
@@ -50,7 +52,7 @@ export function FolderCompare({ sources, active, sidebar, onCompare, onError }: 
     return () => {
       current = false;
     };
-  }, [sources, attempt]);
+  }, [sources, initialRows, attempt]);
   const counts = useMemo(() => {
     const c = { added: 0, removed: 0, modified: 0, same: 0, unchecked: 0 };
     for (const r of rows ?? []) c[r.status]++;

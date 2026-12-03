@@ -2,7 +2,12 @@ import type { WorkbookSheet } from './workbook';
 
 export type FormatFamily = 'text' | 'image' | 'pdf' | 'word' | 'presentation' | 'table';
 
-export interface PageBody {
+export interface BodyStructure {
+  headings?: Record<number, number>;
+  paragraphs?: Record<number, number>;
+}
+
+export interface PageBody extends BodyStructure {
   /** Persistent identity, when supplied by the file format. */
   id?: number;
   creationId?: string;
@@ -21,7 +26,7 @@ export type ReviewMark = 'ok' | 'doubt';
 export type ThemePref = 'system' | 'light' | 'dark';
 export type AiProvider = 'claude' | 'openai' | 'ollama';
 
-export interface DocumentVersion {
+export interface DocumentVersion extends BodyStructure {
   id: string;
   name: string;
   source: string;
@@ -121,7 +126,7 @@ export interface ProviderConfig {
 
 export interface DefaultViews {
   text: 'split' | 'uni';
-  document: 'original' | 'body' | 'pixels';
+  document: 'original' | 'redline' | 'body' | 'pixels';
   table: 'aligned' | 'address';
   image: ImageCompareMode;
 }

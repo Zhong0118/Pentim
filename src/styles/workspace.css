@@ -33,7 +33,7 @@
 .icon-control { width:24px; height:25px; border-radius:5px; flex-shrink:0; }
 .icon-control:disabled, .control-button:disabled { opacity:.4; cursor:default; }
 .sample-list { margin-top:24px; border-top:1px solid var(--border-soft); }
-.sample-list button { display:flex; justify-content:space-between; gap:10px; width:100%; padding:8px 4px; border-bottom:1px solid var(--border-soft); font-size:13px; }
+.sample-list > button { display:flex; justify-content:space-between; gap:10px; width:100%; padding:8px 4px; border-bottom:1px solid var(--border-soft); font-size:13px; }
 .folder-row { display:grid; grid-template-columns:17px minmax(0,1fr) 46px 24px; align-items:center; gap:8px; padding:7px; border-bottom:1px solid var(--border-soft); font-size:12px; }
 .folder-row [data-kind=modified], .folder-row [data-kind=unchecked] { color:var(--mod-ink); }
 .folder-row [data-kind=removed] { color:var(--del-ink); }
@@ -67,7 +67,7 @@
 .toolbar-left, .toolbar-actions, .toolbar-left button, .diff-stepper { display:flex; align-items:center; gap:6px; min-width:0; white-space:nowrap; }
 .toolbar-left { font-size:12px; }
 .toolbar-left button { padding:4px; border-radius:4px; }
-.toolbar-left button:hover, button.folder-row:hover, .sample-list button:hover { background:var(--surface-hover); }
+.toolbar-left button:hover, button.folder-row:hover, .sample-list > button:hover { background:var(--surface-hover); }
 .toolbar-actions { justify-content:flex-end; }
 .diff-stepper, .format-badge { font:11.5px var(--mono); border-radius:5px; background:var(--seg-bg); }
 .format-badge { padding:3px 5px; overflow:hidden; text-overflow:ellipsis; }
@@ -141,3 +141,53 @@
 .page-anchors { padding:0 14px 5px; }
 .page-anchors > button { display:block; width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; padding:4px 6px; font-size:12px; text-align:left; }
 .page-anchors > button[aria-current=true] { background:var(--blue-tint); color:var(--blue-ink); }
+
+.recent-list { margin-bottom: 20px; }
+.recent-list header, .recent-entry, .comparison-tools, .report-footer, .report-footer button, .diff-find {
+  display: flex; align-items: center; gap: 8px;
+}
+.recent-list header { justify-content: space-between; }
+.recent-entry { border-bottom: 1px solid var(--border-soft); }
+.recent-entry > button:first-child { display: flex; flex: 1; min-width: 0; align-items: center; gap: 12px; padding: 8px 0; text-align: left; }
+.recent-entry small { margin-left: auto; flex-shrink: 0; color: var(--text-2); }
+.comparison-body, .comparison-results, .review-sidebar { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.comparison-body { position: relative; flex: 1; }
+.comparison-results { flex: 1; outline: none; }
+.review-sidebar { background: var(--sidebar); }
+.review-sidebar > div:first-child { flex: 1; }
+.report-footer { margin-top: auto; flex-shrink: 0; justify-content: space-between; border: 1px solid var(--border); border-width: 1px 0 0 1px; padding: 8px 12px; font-size: 12px; }
+.report-footer button { gap: 5px; padding: 3px 4px; border-radius: 4px; color: var(--blue-ink); }
+.report-footer button:hover { background: var(--blue-tint); }
+.redline-scroll { flex: 1; min-height: 0; overflow: auto; padding: 24px clamp(12px,3vw,36px); background: var(--canvas-bg); }
+.redline-paper { width: 100%; max-width: 760px; min-height: 100%; margin: 0 auto; padding: 30px clamp(18px,4vw,56px); background: var(--surface); box-shadow: var(--shadow-sm); color: var(--text); font-size: 15px; line-height: 1.85; }
+.redline-paper .redline-paragraph { margin: 0 0 .55em; min-height: 1.4em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.redline-paper [data-change] { cursor: pointer; }
+.redline-paper [aria-current=true] { outline: 1px solid var(--blue-ring); outline-offset: 2px; }
+.redline-paper :is(h1,h2,h3,h4,h5,h6) { font-weight: 600; line-height: 1.5; }
+.redline-paper h1 { font-size: 1.65em; }
+.redline-paper h2 { font-size: 1.4em; }
+.redline-paper h3 { font-size: 1.2em; }
+.redline-paper .redline-page { font: 12px var(--font); color: var(--text-2); border-bottom: 1px solid var(--border); margin: 0 0 18px; padding: 10px 0; }
+.redline-paper section + section { margin-top: 32px; }
+.redline-paper del { background: var(--del-bg); color: var(--del-ink); text-decoration: line-through 1.5px; }
+.redline-paper ins { background: var(--add-bg); color: var(--add-ink); text-decoration: underline 1.5px; text-underline-offset: 3px; }
+.redline-warning { padding: 8px 10px; background: var(--warn-bg); color: var(--warn-ink); font-size: 13px; }
+.diff-find { position: absolute; z-index: 12; right: 10px; top: 8px; max-width: calc(100% - 20px); padding: 5px 8px; border: 1px solid var(--border); border-radius: 7px; box-shadow: var(--shadow-menu); background: var(--surface-elev); color: var(--text); font-size: 12px; }
+.diff-find input { width: 150px; min-width: 50px; }
+.diff-find output { color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.diff-find button { padding: 3px; border-radius: 3px; }
+.diff-find button:hover { background: var(--surface-hover); }
+::highlight(pentim-find) { color: var(--text); background-color: var(--warn-hl); }
+::highlight(pentim-current) { color: var(--on-blue); background-color: var(--blue-btn); }
+.comparison-tools { flex-shrink: 0; }
+.tune-menu { display: grid; gap: 10px; padding: 12px; }
+.comparison-tools svg, .diff-find svg, .report-footer svg, .recent-entry svg { stroke-width: 1.75; }
+.find-mark-layer { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+.find-mark-layer i { position: absolute; background: color-mix(in srgb,var(--warn-hl) 30%,transparent); border-bottom: 1px solid var(--warn-ink); }
+.find-mark-layer [data-current=true] { background: var(--blue-tint); outline: 2px solid var(--blue-ink); }
+.split-cell { display: grid; min-width: 0; grid-template-columns: 42px 18px minmax(0,1fr); align-items: baseline; }
+.split-cell[data-side=b] { border-left: 1px solid var(--border-soft); }
+.split-number, .split-sign { font: 11.5px var(--mono); user-select: none; }
+.split-number { text-align: right; padding-right: 6px; font-variant-numeric: tabular-nums; }
+.split-sign { text-align: center; }
+.split-line { min-height: 24px; padding: 1.5px 16px 1.5px 2px; line-height: 1.64; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -1,24 +1,14 @@
+import type { DiffOptions } from '../lib/comparison/options';
 import { useMemo, useState } from 'react';
 import type { DocumentVersion } from '../types/pentim';
-import type { SheetCell } from '../types/workbook';
 import { compareWorkbooks, type CellChange } from '../lib/comparison/workbook';
 
-const typeNames = { text: '文本', number: '数值', boolean: '布尔值', date: '日期', error: '错误值', formula: '公式' };
+export {cellText, changeAddress} from '../lib/cellText';
 
-export function cellText(cell?: SheetCell) {
-  if (!cell) return '—';
-  return `${typeNames[cell.type]} · ${cell.value === '' ? '（空文本）' : cell.value}`;
-}
-
-export function changeAddress({ before, after }: CellChange) {
-  if (before && after && before.address !== after.address) return `${before.address} → ${after.address}`;
-  return (after ?? before)!.address;
-}
-
-export function useWorkbookComparison(left?: DocumentVersion, right?: DocumentVersion, byAddress = false) {
+export function useWorkbookComparison(left?: DocumentVersion, right?: DocumentVersion, byAddress = false, options?: DiffOptions) {
   const [selection, setSelection] = useState({ pair: '', name: '', byAddress, index: 0 });
   const sheets = useMemo(() => left?.sheets && right?.sheets
-    ? compareWorkbooks(left.sheets, right.sheets, byAddress) : [], [left, right, byAddress]);
+    ? compareWorkbooks(left.sheets, right.sheets, byAddress, options) : [], [left, right, byAddress, options]);
   const pair = JSON.stringify([left?.id, right?.id]);
   const current = selection.pair === pair ? selection : undefined;
   const sheet = sheets.find(s => s.name === current?.name)

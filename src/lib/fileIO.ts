@@ -59,7 +59,7 @@ export async function readBrowserFile(file: File, onProgress?: ImportProgress): 
   if (fmt.family === 'word') {
     if (ext === 'doc') throw new Error(`${file.name} 是旧版 Word 文件，请另存为 .docx 后比较`);
     const { readWordBody } = await import('./formats/word.ts');
-    version.lines = await readWordBody(file);
+    version.lines = await readWordBody(file, version);
   } else if (fmt.family === 'pdf') {
     const { readPdfPages } = await import('./formats/pdf.ts');
     const layout: NonNullable<DocumentVersion['pdfLayout']> = [];

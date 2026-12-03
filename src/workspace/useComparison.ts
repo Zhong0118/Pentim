@@ -1,3 +1,4 @@
+import type { HistorySelection } from '../lib/history';
 import { usePdfRerun } from './usePdfRerun';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type {
@@ -9,7 +10,7 @@ import { useWorkbookComparison } from './useWorkbookComparison';
 import { usePageComparison } from './usePageComparison';
 import { checkCompatibility, comparisonVersions, usesMixedBody, isPagedFormat } from '../lib/format';
 
-import { defaultView } from '../lib/preferences';
+import { restoreView, type viewLabels } from '../lib/preferences';
 
 export function useComparison(showToast: (message: string) => void, defaults: DefaultViews) {
   const overviewScrollRef = useRef(0);
@@ -23,28 +24,35 @@ export function useComparison(showToast: (message: string) => void, defaults: De
   const [baseId, setBaseId] = useState('');
   const [textMode, setTextMode] = useState<TextCompareMode>('split');
   const [imageMode, setImageMode] = useState<ImageCompareMode>('curtain');
+  const [ignoreSpace, setIgnoreSpace] = useState(false);
+  const [ignoreCase, setIgnoreCase] = useState(false);
+  const [changedLinesOnly, setChangedLinesOnly] = useState(false);
+  const [syncScroll, setSyncScroll] = useState(true);
+  const options = useMemo(() => ({ignoreSpace, ignoreCase}), [ignoreSpace,ignoreCase]);
   const [onlyChanged, setOnlyChanged] = useState(true);
   const [filter, setFilter] = useState<FilterKind>('all');
   const [activeChangeIdx, setActiveChangeIdx] = useState(0);
   const [flashNonce, setFlashNonce] = useState(0);
   const [selectedOvKey, setSelectedOvKey] = useState<string | null>(null);
 
-  const [sourceMode, setSourceMode] = useState<'original' | 'body' | 'pixels'>('original');
+  const [sourceMode, setSourceMode] = useState<DefaultViews['document']>('original');
   const [byAddress, setByAddress] = useState(false);
-  const startCompareWith = useCallback((list: DocumentVersion[]) => {
+  const startCompareWith = useCallback((list: DocumentVersion[], saved?: string, selection?:HistorySelection) => {
     if (list.length < 2) return;
-    const mode = defaultView(usesMixedBody(list) ? 'text' : list[0].family, list.length, defaults);
+    const family = usesMixedBody(list) ? 'text' : list[0].family;
+    const mode = restoreView(family,list.length,defaults,saved);
+    setIgnoreSpace(false); setIgnoreCase(false); setChangedLinesOnly(false); setSyncScroll(true);
     latestVersions.current = list;
     setVersions(list);
-    setLeftId(list[0].id);
-    setRightId(list[1].id);
-    setBaseId(list[0].id);
+    setLeftId(list[selection?.left ?? 0].id);
+    setRightId(list[selection?.right ?? 1].id);
+    setBaseId(list[selection?.base ?? 0].id);
     setFilter('all');
     setActiveChangeIdx(0);
     setSelectedOvKey(null);
     overviewScrollRef.current = 0;
-    setTextMode(mode === 'ov' ? 'ov' : mode === 'uni' ? 'uni' : 'split');
-    setSourceMode(mode === 'body' ? 'body' : mode === 'pixels' ? 'pixels' : 'original');
+    setTextMode(mode === 'ov' ? 'ov' : mode === 'uni' || mode === 'plain' ? 'uni' : 'split');
+    setSourceMode(mode === 'redline' ? mode : mode === 'body' ? 'body' : mode === 'pixels' ? 'pixels' : 'original');
     setByAddress(mode === 'address');
     setImageMode(mode === 'split' || mode === 'pixel' ? mode : 'curtain');
     setView('compare');
@@ -70,9 +78,10 @@ export function useComparison(showToast: (message: string) => void, defaults: De
   const leftVer = versions.find((v) => v.id === leftId) ?? versions[0];
   const rightVer = versions.find((v) => v.id === rightId) ?? versions[1];
 
-  const pageComparison = usePageComparison(leftVer, rightVer);
+  const textOptions = activeFamily === 'text' || activeFamily === 'table' || sourceMode === 'body' ? options : undefined;
+  const pageComparison = usePageComparison(leftVer, rightVer, textOptions);
 
-  const workbook = useWorkbookComparison(leftVer, rightVer, byAddress);
+  const workbook = useWorkbookComparison(leftVer, rightVer, byAddress, options);
   const plainSheet = activeFamily === 'table' && textMode === 'uni' ? workbook.sheet : undefined;
   const tableText = useMemo(() => plainSheet && leftVer && rightVer ? [
     { id: JSON.stringify([leftVer.id, plainSheet.name]), lines: sheetTextLines(plainSheet.before) },
@@ -82,10 +91,10 @@ export function useComparison(showToast: (message: string) => void, defaults: De
 
   const pairDiff = useMemo(() => {
     if (view !== 'compare') return null;
-    if (tableText) return computePairDiff(tableText[0],tableText[1]);
+    if (tableText) return computePairDiff(tableText[0],tableText[1],textOptions);
     if (!leftVer?.lines || !rightVer?.lines) return null;
-    return computePairDiff(leftVer, rightVer);
-  }, [view, leftVer, rightVer, tableText]);
+    return computePairDiff(leftVer, rightVer, textOptions);
+  }, [view, leftVer, rightVer, tableText, textOptions]);
 
   const overview = useMemo(() => {
     if (view !== 'compare' || versions.length < 3 || !versions[0].lines) return null;
@@ -171,7 +180,7 @@ export function useComparison(showToast: (message: string) => void, defaults: De
     const targetVer = versions.find((v) => v.id === targetVersionId);
     if (!baseVer || !targetVer) return;
 
-    const computed = computePairDiff(baseVer, targetVer);
+    const computed = computePairDiff(baseVer, targetVer, options);
     let targetChangeIdx = 0;
 
     if (row) {
@@ -257,9 +266,14 @@ export function useComparison(showToast: (message: string) => void, defaults: De
     }
   }
 
+  const currentMode: keyof typeof viewLabels = activeFamily === 'image' ? imageMode : activeFamily === 'table' ? textMode === 'uni' ? 'plain' : byAddress ? 'address' : 'aligned' : activeFamily === 'text' ? textMode : sourceMode;
   return {
+    options, changedLinesOnly, setChangedLinesOnly, syncScroll, setSyncScroll,
+    setIgnoreSpace(value: boolean) { setIgnoreSpace(value); setActiveChangeIdx(0); setFilter('all'); },
+    setIgnoreCase(value: boolean) { setIgnoreCase(value); setActiveChangeIdx(0); setFilter('all'); },
     pdfRerun, sourceMode, setSourceMode, byAddress, setByAddress,
     view, showFolder: () => setView('folder'), goHome: () => { latestVersions.current = []; setVersions([]); setView('home'); }, startCompareWith, appendVersions,
+    sources, currentMode,
     versions, mixedBody: versions !== sources, leftVer, rightVer, baseId, activeFamily, selectBase,
     handleSelectSide, handleSwapCompare, handleJumpFromOverview,
     textMode, changeTextMode, imageMode, setImageMode, onlyChanged, setOnlyChanged,

@@ -1,7 +1,7 @@
 import { ArrowLeft, ChevronDown, ChevronUp, PanelRight, Plus, Settings } from 'lucide-react';
 import { BrandStepIcon } from './BrandMarks';
 import { ChoiceGroup } from './ChoiceGroup';
-import { viewChoices, viewLabels } from '../lib/preferences';
+import { documentViews, viewChoices, viewLabels } from '../lib/preferences';
 import type { Comparison } from '../workspace/useComparison';
 
 interface Props {
@@ -53,7 +53,7 @@ function Modes({ c }: { c: Comparison }) {
       return (
         <ChoiceGroup
           label="文档视图"
-          values={c.activeFamily === 'word' ? ['original', 'body'] : viewChoices.document}
+          values={documentViews(c.activeFamily)}
           names={viewLabels}
           value={c.sourceMode}
           select={c.setSourceMode}

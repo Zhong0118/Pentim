@@ -1,6 +1,5 @@
 import { ExcerptExplanation } from './ExcerptExplanation';
 import { FileLabel } from '../FileLabel';
-import { Copy } from 'lucide-react';
 import type { Review } from '../../workspace/useReview';
 import { cellText, changeAddress, type WorkbookComparison } from '../../workspace/useWorkbookComparison';
 import { MarkButtons, ReviewProgress } from './ReviewControls';
@@ -8,7 +7,7 @@ import { MarkButtons, ReviewProgress } from './ReviewControls';
 export function WorkbookInspector({ comparison, review }: { comparison: WorkbookComparison; review: Review }) {
   const { sheet, active, reviewKey } = comparison;
   if (!sheet) return null;
-  const { marks, handleToggleMark, handleCopySummary } = review;
+  const { marks, handleToggleMark } = review;
   const counts = { ok: 0, doubt: 0 };
   for (const change of sheet.changes) {
     const mark = marks[reviewKey(sheet.name, change)];
@@ -17,7 +16,7 @@ export function WorkbookInspector({ comparison, review }: { comparison: Workbook
   const key = active && reviewKey(sheet.name, active);
 
   return (
-    <aside className="flex min-h-0 flex-col border-l border-[var(--border)] bg-[var(--sidebar)] text-[12px]">
+    <div className="flex min-h-0 flex-col border-l border-[var(--border)] bg-[var(--sidebar)] text-[12px]">
       <div className="border-b border-[var(--border)] px-3.5 pt-2.5">
         <div className="flex justify-between gap-2">
           <strong>单元格审阅</strong>
@@ -42,10 +41,6 @@ export function WorkbookInspector({ comparison, review }: { comparison: Workbook
           </>
         ) : <p className="text-[var(--text-2)]">本表没有待审阅的单元格</p>}
       </div>
-      <button type="button" onClick={handleCopySummary}
-        className="flex items-center justify-center gap-1.5 border-t border-[var(--border)] py-2 hover:bg-[var(--surface-hover)]">
-        <Copy size={13} strokeWidth={1.75} />复制工作簿审阅摘要
-      </button>
-    </aside>
+    </div>
   );
 }

@@ -1,3 +1,6 @@
+import { RedlineView } from './RedlineView';
+import { ComparisonTools, FindBar } from './ComparisonTools';
+import { useDiffSearch } from '../workspace/useDiffSearch';
 import { isPagedFormat } from '../lib/format';
 import { useState } from 'react';
 import type { ImageStats } from '../types/pentim';
@@ -22,23 +25,40 @@ interface WorkspaceProps {
 
 export function ComparisonWorkspace({ comparison, review, inspectorOpen }: WorkspaceProps) {
   const {
-    activeFamily, versions, leftVer, rightVer, baseId, selectBase, handleSelectSide,
-    handleSwapCompare, handleJumpFromOverview, onlyChanged, setOnlyChanged,
-    textMode, imageMode, pairDiff, overview, selectedOverviewRow, overviewScrollRef,
-    setSelectedOvKey, activeChangeIdx, flashNonce, jumpToChange,
+    activeFamily,
+    versions,
+    leftVer,
+    rightVer,
+    baseId,
+    selectBase,
+    handleSelectSide,
+    handleSwapCompare,
+    handleJumpFromOverview,
+    onlyChanged,
+    setOnlyChanged,
+    textMode,
+    imageMode,
+    pairDiff,
+    overview,
+    selectedOverviewRow,
+    overviewScrollRef,
+    setSelectedOvKey,
+    activeChangeIdx,
+    flashNonce,
+    jumpToChange,
   } = comparison;
   const [imageStats, setImageStats] = useState<ImageStats | null>(null);
 
+  const find = useDiffSearch(comparison);
+  const tools = find.supported && <ComparisonTools c={comparison} find={find} />;
+  const redline = comparison.sourceMode === 'redline' && (activeFamily === 'pdf' || activeFamily === 'word');
   return (
-    <main
-      className="workspace-shell" data-sidebar={inspectorOpen}
-    >
-      <section
-        className="flex min-h-0 min-w-0 flex-col"
-        style={{ background: 'var(--surface)' }}
-      >
+    <main className="workspace-shell" data-sidebar={inspectorOpen}>
+      <section className="flex min-h-0 min-w-0 flex-col" style={{ background: 'var(--surface)' }}>
         <VersionBar
-          mode={activeFamily === 'table' ? 'split' : activeFamily === 'image' ? 'image' : textMode}
+          mode={
+            redline ? 'uni' : activeFamily === 'table' ? 'split' : activeFamily === 'image' ? 'image' : textMode
+          }
           versions={versions}
           leftId={leftVer?.id ?? ''}
           rightId={rightVer?.id ?? ''}
@@ -53,54 +73,103 @@ export function ComparisonWorkspace({ comparison, review, inspectorOpen }: Works
           onJumpPairFromOverview={(otherId) => handleJumpFromOverview(otherId)}
         />
 
-        {activeFamily === 'image' && leftVer && rightVer ? (
-          <ImageDiffView
-            left={leftVer}
-            right={rightVer}
-            mode={imageMode}
-            onStats={setImageStats}
-          />
-        ) : activeFamily === 'table' ? (
-          <WorkbookDiffView comparison={comparison.workbook} plain={comparison.tableText && pairDiff && <PagedSheetText key={comparison.tableText[0].id + comparison.tableText[1].id} sides={comparison.tableText} diff={pairDiff} index={activeChangeIdx} nonce={flashNonce} select={jumpToChange}/>} marks={review.marks} />
-        ) : isPagedFormat(activeFamily) && leftVer && rightVer ? (
-          <PageDiffView {...comparison.pageComparison} versions={[leftVer, rightVer]} sourceMode={comparison.sourceMode} pdfRerun={comparison.pdfRerun} />
-        ) : activeFamily === 'word' && textMode === 'split' && comparison.sourceMode === 'original' && leftVer?.file && rightVer?.file ? (
-          <OriginalPair left={leftVer} right={rightVer} diff={pairDiff} active={activeChangeIdx} nonce={flashNonce} onSelect={jumpToChange}/>
-        ) : textMode === 'ov' && overview ? (
-          <OverviewView
-            versions={versions}
-            overview={overview}
-            onlyChanged={onlyChanged}
-            selectedRowKey={selectedOverviewRow?.key ?? null}
-            savedScrollTop={overviewScrollRef.current}
-            onSaveScrollTop={(top) => {
-              overviewScrollRef.current = top;
-            }}
-            onSelectRow={(row) => setSelectedOvKey(row.key)}
-            onJumpToPair={handleJumpFromOverview}
-            rowMarks={review.marks}
-          />
-        ) : textMode === 'uni' && pairDiff && leftVer && rightVer ? (
-          <UnifiedDiffView
-            versions={versions}
-            left={leftVer}
-            right={rightVer}
-            diff={pairDiff}
-            overview={overview}
-            activeChangeIdx={activeChangeIdx}
-            flashNonce={flashNonce}
-            onSelectChange={(idx) => jumpToChange(idx, false)}
-          />
-        ) : pairDiff && leftVer && rightVer ? (
-          <SplitDiffView
-            left={leftVer}
-            right={rightVer}
-            diff={pairDiff}
-            activeChangeIdx={activeChangeIdx}
-            flashNonce={flashNonce}
-            onSelectChange={(idx) => jumpToChange(idx, false)}
-          />
-        ) : null}
+        <div className="comparison-body">
+          {find.open && <FindBar find={find} />}
+          <div ref={find.root} tabIndex={-1} className="comparison-results">
+            {redline ? (
+              <RedlineView comparison={comparison} />
+            ) : activeFamily === 'image' && leftVer && rightVer ? (
+              <ImageDiffView left={leftVer} right={rightVer} mode={imageMode} onStats={setImageStats} />
+            ) : activeFamily === 'table' ? (
+              <WorkbookDiffView
+                setOnlyChanges={comparison.setChangedLinesOnly}
+                tools={tools}
+                onlyChanges={comparison.changedLinesOnly}
+                hit={find.hit}
+                comparison={comparison.workbook}
+                plain={
+                  comparison.tableText &&
+                  pairDiff && (
+                    <PagedSheetText
+                      hit={find.hit}
+                      prefix={JSON.stringify(comparison.workbook.sheet?.name)}
+                      onlyChanges={comparison.changedLinesOnly}
+                      sync={comparison.syncScroll}
+                      key={comparison.tableText[0].id + comparison.tableText[1].id}
+                      sides={comparison.tableText}
+                      diff={pairDiff}
+                      index={activeChangeIdx}
+                      nonce={flashNonce}
+                      select={jumpToChange}
+                    />
+                  )
+                }
+                marks={review.marks}
+              />
+            ) : isPagedFormat(activeFamily) && leftVer && rightVer ? (
+              <PageDiffView textSync={comparison.syncScroll} changedLinesOnly={comparison.changedLinesOnly}
+                tools={tools}
+                {...comparison.pageComparison}
+                versions={[leftVer, rightVer]}
+                sourceMode={comparison.sourceMode}
+                pdfRerun={comparison.pdfRerun}
+              />
+            ) : activeFamily === 'word' &&
+              textMode === 'split' &&
+              comparison.sourceMode === 'original' &&
+              leftVer?.file &&
+              rightVer?.file ? (
+              <OriginalPair
+                left={leftVer}
+                right={rightVer}
+                diff={pairDiff}
+                active={activeChangeIdx}
+                nonce={flashNonce}
+                onSelect={jumpToChange}
+              />
+            ) : textMode === 'ov' && overview ? (
+              <OverviewView
+                versions={versions}
+                overview={overview}
+                onlyChanged={onlyChanged}
+                selectedRowKey={selectedOverviewRow?.key ?? null}
+                savedScrollTop={overviewScrollRef.current}
+                onSaveScrollTop={(top) => {
+                  overviewScrollRef.current = top;
+                }}
+                onSelectRow={(row) => setSelectedOvKey(row.key)}
+                onJumpToPair={handleJumpFromOverview}
+                rowMarks={review.marks}
+              />
+            ) : textMode === 'uni' && pairDiff && leftVer && rightVer ? (
+              <UnifiedDiffView
+                onlyChanges={comparison.changedLinesOnly}
+                versions={versions}
+                left={leftVer}
+                right={rightVer}
+                diff={pairDiff}
+                overview={overview}
+                activeChangeIdx={activeChangeIdx}
+                flashNonce={flashNonce}
+                onSelectChange={(idx) => jumpToChange(idx, false)}
+              />
+            ) : pairDiff && leftVer && rightVer ? (
+              <SplitDiffView
+                onlyChanges={comparison.changedLinesOnly}
+                sync={comparison.syncScroll}
+                left={leftVer}
+                right={rightVer}
+                diff={pairDiff}
+                activeChangeIdx={activeChangeIdx}
+                flashNonce={flashNonce}
+                onSelectChange={(idx) => jumpToChange(idx, false)}
+              />
+            ) : null}
+          </div>
+          {tools && activeFamily !== 'table' && (redline || !isPagedFormat(activeFamily)) && (
+            <div className="bottom-navigation justify-end">{tools}</div>
+          )}
+        </div>
       </section>
 
       {inspectorOpen && <Inspector comparison={comparison} review={review} imageStats={imageStats} />}

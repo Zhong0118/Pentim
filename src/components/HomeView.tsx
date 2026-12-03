@@ -7,13 +7,17 @@ import { FileThumbnail } from './import/FileThumbnail';
 import { FileLabel } from './FileLabel';
 import type { useVersionImport } from '../workspace/useVersionImport';
 
+import type { useHistory } from '../workspace/useHistory';
+import { RecentHistory } from './RecentHistory';
+
 interface Props {
+  history: ReturnType<typeof useHistory>; desktop: boolean;
   imports: ReturnType<typeof useVersionImport>;
   presets: RecentPreset[];
   sidebar: boolean;
   onPreset: (preset: RecentPreset) => void;
 }
-export function HomeView({ imports, presets, sidebar, onPreset }: Props) {
+export function HomeView({ imports, presets, sidebar, onPreset, history, desktop }: Props) {
   const [over, setOver] = useState<number | null>(null);
   function slot(i: number) {
     const item = imports.stage[i],
@@ -145,6 +149,7 @@ export function HomeView({ imports, presets, sidebar, onPreset }: Props) {
               粘贴
             </button>
           </div>
+          <RecentHistory history={history} open={imports.reopen} desktop={desktop} busy={imports.busy}/>
           <section className="sample-list">
             <h2>示例比较</h2>
             {presets.map((p) => (

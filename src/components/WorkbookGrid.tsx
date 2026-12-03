@@ -1,39 +1,29 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { gridField } from '../lib/gridSearch';
+import type { SearchHit } from '../lib/search';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import type { GridCell, GridRow, SheetDiff } from '../lib/comparison/workbook';
-import { cellText, changeAddress } from '../workspace/useWorkbookComparison';
+import { gridCellSegments, changeAddress } from '../lib/cellText';
 import type { ReviewMark } from '../types/pentim';
 
 const rowLimit = 80,
   columnLimit = 24;
 function CellText({ cell, wholeRow = false }: { cell: GridCell; wholeRow?: boolean }) {
-  const { before, after, segments } = cell;
-  if (wholeRow || cell.changeIndex === undefined) return <>{after?.value || before?.value || '（空文本）'}</>;
-  if (segments)
-    return (
-      <>
-        {segments.map((s, i) => {
-          if (s.type === 'a') return <ins key={i} className="hl-add">{s.text}</ins>;
-          if (s.type === 'd') return <del key={i} className="hl-del">{s.text}</del>;
-          return s.text;
-        })}
-      </>
-    );
-  return (
-    <>
-      {before && <del className="hl-del">{after ? cellText(before) : before.value || '（空文本）'}</del>}
-      {after && <ins className="hl-add">{before ? cellText(after) : after.value || '（空文本）'}</ins>}
-    </>
-  );
+  return gridCellSegments(cell,wholeRow).map((s,i) => {
+    if (s.type === 'a') return <ins key={i} className="hl-add">{s.text}</ins>;
+    if (s.type === 'd') return <del key={i} className="hl-del">{s.text}</del>;
+    return s.text;
+  });
 }
 
 interface Props {
   sheet: SheetDiff;
+  hit?: SearchHit;
   onlyChanges: boolean;
   index: number;
   select: (n: number) => void;
   mark: (cell: GridCell) => ReviewMark | undefined;
 }
-export function WorkbookGrid({ sheet, onlyChanges, index, select, mark }: Props) {
+export function WorkbookGrid({ sheet, onlyChanges, index, select, mark, hit }: Props) {
   const viewport = useRef<HTMLDivElement>(null);
   const [cursor, setCursor] = useState<{
     sheet: SheetDiff;
@@ -70,6 +60,10 @@ export function WorkbookGrid({ sheet, onlyChanges, index, select, mark }: Props)
       ?.querySelector('[aria-current=true]')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [index, sheet, onlyChanges]);
+  const reveal = useEffectEvent(() => {
+    if (hit?.sheet === sheet.name) setCursor({sheet,index,filtered:onlyChanges,row:Math.floor((hit.row ?? 0)/rowLimit),col:Math.floor((hit.col ?? 0)/columnLimit)});
+  });
+  useEffect(() => { reveal(); }, [hit,sheet]);
   function content(row: GridRow, col: number) {
     const cell = row.cells.get(col);
     if (!cell) return null;
@@ -98,7 +92,7 @@ export function WorkbookGrid({ sheet, onlyChanges, index, select, mark }: Props)
               <th scope="col">原行</th>
               <th scope="col">新行</th>
               {columns.map((column, i) => (
-                <th key={i} scope="col">
+                <th key={i} scope="col" data-find={gridField(sheet.name,header,i + page.col * columnLimit)}>
                   {header?.cells.get(i + page.col * columnLimit)?.changeIndex !== undefined
                     ? content(header, i + page.col * columnLimit)
                     : column.label}
@@ -117,7 +111,7 @@ export function WorkbookGrid({ sheet, onlyChanges, index, select, mark }: Props)
                 <th scope="row">{row.fromRow ?? '+'}</th>
                 <th scope="row">{row.toRow ?? '−'}</th>
                 {columns.map((_, i) => (
-                  <td key={i}>{content(row, i + page.col * columnLimit)}</td>
+                  <td key={i} data-find={gridField(sheet.name,row,i + page.col * columnLimit)}>{content(row, i + page.col * columnLimit)}</td>
                 ))}
               </tr>
             ))}

@@ -7,7 +7,7 @@ export interface Explanation {
   note: string;
   cached: boolean;
 }
-type Snapshot = { generation: string; entries: [string, string][] };
+type Snapshot = { generation: string; entries: [string, string][]; excerpts?: Record<string,string> };
 export async function explanationKey(
   provider: AiProvider,
   model: string,
@@ -15,7 +15,11 @@ export async function explanationKey(
   left: string,
   right: string,
 ) {
-  const bytes = new TextEncoder().encode(JSON.stringify([provider, model.trim(), version, left, right]));
+  return digest([provider,model.trim(),version,left,right]);
+}
+export const excerptKey = (left:string,right:string) => digest([left,right]);
+async function digest(fields:string[]) {
+  const bytes = new TextEncoder().encode(JSON.stringify(fields));
   if (!globalThis.crypto?.subtle) throw new Error('请在桌面应用、localhost 或 HTTPS 页面中使用解读缓存');
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -33,6 +37,7 @@ export function createAiCache(storage?: Pick<Storage, 'getItem' | 'setItem'>) {
           if (typeof data.generation === 'string' && Array.isArray(data.entries))
             return {
               generation: data.generation,
+              excerpts: data.excerpts,
               entries: data.entries
                 .filter(
                   (p: unknown) => Array.isArray(p) && p.length === 2 && p.every((v) => typeof v === 'string'),
@@ -46,6 +51,8 @@ export function createAiCache(storage?: Pick<Storage, 'getItem' | 'setItem'>) {
     return memory;
   }
   function save(snapshot: Snapshot, clearing = false) {
+    if (snapshot.excerpts) snapshot.excerpts = Object.fromEntries(snapshot.entries.flatMap(([key]) =>
+      typeof snapshot.excerpts?.[key] === 'string' ? [[key,snapshot.excerpts[key]]] : []));
     memory = snapshot;
     try {
       storage?.setItem(cacheStorageKey, JSON.stringify(snapshot));
@@ -66,6 +73,7 @@ export function createAiCache(storage?: Pick<Storage, 'getItem' | 'setItem'>) {
     request: () => Promise<string>,
     refresh = false,
     epoch = generation(),
+    excerpt?:string,
   ): Promise<Explanation> {
     const slot = cacheStorageKey + ':' + epoch + ':' + key;
     const existing = pending.get(slot);
@@ -74,6 +82,7 @@ export function createAiCache(storage?: Pick<Storage, 'getItem' | 'setItem'>) {
       const hit = await locked(cacheStorageKey, () => {
         const snapshot = read();
         if (snapshot.generation !== epoch) throw new Error('解读缓存已清空');
+        if (excerpt) snapshot.excerpts = {...snapshot.excerpts,[key]:excerpt};
         const entries = new Map(snapshot.entries),
           note = entries.get(key);
         if (refresh || note === undefined) return;
@@ -87,6 +96,7 @@ export function createAiCache(storage?: Pick<Storage, 'getItem' | 'setItem'>) {
       await locked(cacheStorageKey, () => {
         const snapshot = read();
         if (snapshot.generation !== epoch) return;
+        if (excerpt) snapshot.excerpts = {...snapshot.excerpts,[key]:excerpt};
         const entries = new Map(snapshot.entries);
         entries.delete(key);
         entries.set(key, note);
@@ -102,6 +112,7 @@ export function createAiCache(storage?: Pick<Storage, 'getItem' | 'setItem'>) {
     return task;
   }
   return {
+    snapshot: read,
     resolve,
     generation,
     clear() {

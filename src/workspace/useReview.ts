@@ -1,18 +1,21 @@
-import { cacheStorageKey, createAiCache, explanationKey, promptVersion } from '../lib/aiCache';
-import { isPagedFormat } from '../lib/format';
+import { cacheStorageKey, createAiCache, excerptKey, explanationKey, promptVersion } from '../lib/aiCache';
+import { compileReport } from '../lib/reviewReport';
+import type { ReportFormat } from '../lib/report';
+import { addCachedNotes } from '../lib/reportNotes';
+import { saveReport } from '../lib/saveReport';
 import { useEffect, useState } from 'react';
 import type { AppSettings, ReviewMark } from '../types/pentim';
 import { lookupSampleAiNote } from '../lib/sampleData';
 import { activeModel } from '../lib/preferences';
 import { askModel } from '../lib/ai';
-import { cellText, changeAddress } from './useWorkbookComparison';
 import type { Comparison } from './useComparison';
 
 export function useReview(
-  { leftVer, rightVer, pairDiff, tableText, pageComparison, workbook, activeChangeIdx, jumpToChange }: Comparison,
+  comparison: Comparison,
   settings: AppSettings,
   showToast: (message: string) => void,
 ) {
+  const { leftVer, rightVer, pairDiff, activeChangeIdx, jumpToChange } = comparison;
   const [marks, setMarks] = useState<Record<string, ReviewMark>>({});
   const [cache] = useState(() => {
     try { return createAiCache(localStorage); } catch { return createAiCache(); }
@@ -52,30 +55,22 @@ export function useReview(
     if (sample) return {note:'内置示例 · '+sample.reason+'\n'+sample.check,cached:false};
     const epoch = cache.generation();
     const key = await explanationKey(model.provider,model.model,promptVersion,left,right);
-    return cache.resolve(key,()=>askModel(model,prompt),refresh,epoch);
+    return cache.resolve(key,()=>askModel(model,prompt),refresh,epoch,await excerptKey(left,right));
+  }
+
+  async function exportReport(format:ReportFormat) {
+    try {
+      const report = compileReport(comparison,marks);
+      await addCachedNotes(report.items,cache.snapshot(),settings.providers);
+      if (await saveReport(report,format)) showToast('已导出审阅报告');
+    } catch(error) { showToast('导出失败 · '+(error instanceof Error ? error.message : String(error))); }
   }
 
   const handleCopySummary = async () => {
-    if (!leftVer || !rightVer) return;
-    const entries = isPagedFormat(leftVer.family)
-      ? pageComparison.changes.map(p => ({ key: p.key, text: `${p.location} ${p.status} · ${p.title}` }))
-      : leftVer.family === 'table' && !tableText
-        ? workbook.sheets.flatMap(sheet => sheet.changes.flatMap(change => {
-            const key = workbook.reviewKey(sheet.name, change);
-            return marks[key] ? [{ key, text: `${sheet.name}!${changeAddress(change)} · ${cellText(change.before)} → ${cellText(change.after)}` }] : [];
-          }))
-        : (pairDiff?.changes ?? []).map(c => ({ key: c.sig, text: `${c.lineLabel} ${c.summary}` }));
-    const markedLines = (mark: ReviewMark) =>
-      entries.filter(entry => marks[entry.key] === mark).map(entry => `· ${entry.text}`);
-    const okLines = markedLines('ok');
-    const doubtLines = markedLines('doubt');
-    const txt = [
-      `Pentim 审阅：${leftVer.name} → ${rightVer.name}`,
-      `认可（${okLines.length}）：`,
-      ...(okLines.length ? okLines : ['（无）']),
-      `存疑（${doubtLines.length}）：`,
-      ...(doubtLines.length ? doubtLines : ['（无）']),
-    ].join('\n');
+    const report = compileReport(comparison,marks);
+    const lines = (mark:ReviewMark) => report.items.filter(i=>i.mark===mark).map(i=>'· '+i.location+' · '+i.before+' → '+i.after);
+    const ok = lines('ok'), doubt = lines('doubt');
+    const txt = [report.title,'认可（'+ok.length+'）',...(ok.length ? ok : ['（无）']),'存疑（'+doubt.length+'）',...(doubt.length ? doubt : ['（无）'])].join('\n');
     try {
       await navigator.clipboard.writeText(txt);
       showToast('已复制审阅摘要');
@@ -96,7 +91,7 @@ export function useReview(
     }
   };
 
-  return { marks, aiScope, explain, clearCache, handleToggleMark, handleCopySummary, handleJumpNextUnjudged };
+  return { exportReport, marks, aiScope, explain, clearCache, handleToggleMark, handleCopySummary, handleJumpNextUnjudged };
 }
 
 export type Review = ReturnType<typeof useReview>;

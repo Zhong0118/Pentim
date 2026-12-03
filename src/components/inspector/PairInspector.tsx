@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { Review } from '../../workspace/useReview';
 import { ExcerptExplanation } from './ExcerptExplanation';
-import { Copy } from 'lucide-react';
 import type { FilterKind, PairDiffResult, ReviewMark } from '../../types/pentim';
 import { ChangeItem } from './ChangeItem';
 import { ReviewProgress } from './ReviewControls';
@@ -15,13 +14,12 @@ interface PairInspectorProps {
   marks: Record<string, ReviewMark>;
   onToggleMark: (sig: string, mark: ReviewMark) => void;
   review: Review;
-  onCopySummary: () => void;
   onJumpNextUnjudged: () => void;
 }
 
 export function PairInspector({
   diff, filter, onFilterChange, activeChangeIdx, onSelectChange, marks, onToggleMark,
-  review, onCopySummary, onJumpNextUnjudged,
+  review, onJumpNextUnjudged,
 }: PairInspectorProps) {
   const changes = diff?.changes ?? [];
   const list = useRef<HTMLDivElement>(null);
@@ -38,7 +36,7 @@ export function PairInspector({
   const remaining = counts.all - judgedCount;
 
   return (
-    <aside
+    <div
       className="flex min-h-0 flex-col border-l"
       style={{ background: 'var(--sidebar)', borderColor: 'var(--border)' }}
     >
@@ -128,20 +126,11 @@ export function PairInspector({
                 <span>
                   {counts.all} 处已审（认可 {okCount} · 存疑 {doubtCount}）
                 </span>
-                <button
-                  type="button"
-                  onClick={onCopySummary}
-                  className="inline-flex items-center gap-1 font-medium hover:underline"
-                  style={{ color: 'var(--blue-ink)' }}
-                >
-                  <Copy size={12} strokeWidth={1.75} />
-                  <span>复制摘要</span>
-                </button>
               </>
             )}
           </div>
         )}
       </div>
-    </aside>
+    </div>
   );
 }

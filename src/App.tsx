@@ -3,6 +3,7 @@ import { isTauriRuntime } from './lib/fileIO';
 import { RECENT_PRESETS } from './lib/sampleData';
 import { versionLetter } from './components/BrandMarks';
 import { ComparisonWorkspace } from './components/ComparisonWorkspace';
+import type { FolderRow } from './lib/folders';
 import type { FolderPair } from './lib/importSources';
 import { FolderCompare } from './components/import/FolderCompare';
 import { HomeView } from './components/HomeView';
@@ -10,6 +11,7 @@ import { SettingsDialog } from './components/SettingsDialog';
 import { StatusBar } from './components/StatusBar';
 import { Toolbar } from './components/Toolbar';
 import { useAppCommands } from './workspace/useAppCommands';
+import { useHistory } from './workspace/useHistory';
 import { useComparison } from './workspace/useComparison';
 import { usePreferences } from './workspace/usePreferences';
 import { useReview } from './workspace/useReview';
@@ -30,7 +32,9 @@ export function App() {
   const preferences = usePreferences(showToast);
   const comparison = useComparison(showToast, preferences.settings.defaultViews);
   const [folders, setFolders] = useState<FolderPair | null>(null);
-  const imports = useVersionImport(inTauri, comparison, pair => { setFolders(pair); comparison.showFolder(); }, showToast);
+  const [folderRows,setFolderRows] = useState<FolderRow[]>();
+  const imports = useVersionImport(inTauri, comparison, (pair, rows) => { setFolderRows(rows); setFolders(pair); comparison.showFolder(); }, showToast);
+  const history = useHistory(comparison, folders);
   const review = useReview(comparison, preferences.settings, showToast);
   const { view, versions, activeFamily, textMode } = comparison;
   const openSettings = () => preferences.setSettingsOpen(true);
@@ -65,10 +69,10 @@ export function App() {
       <Toolbar comparison={comparison} inTauri={inTauri} fromFolder={!!folders && view==='compare'} inspectorOpen={inspectorOpen}
         onToggleInspector={()=>setInspectorOpen(v=>!v)} onNew={newComparison} onBack={()=>{imports.reset(); comparison.showFolder();}} onSettings={openSettings}/>
       {folders && <div className={view==='folder' ? 'flex min-h-0 flex-1' : 'hidden'}>
-        <FolderCompare sources={folders} active={view==='folder'} sidebar={inspectorOpen}
+        <FolderCompare sources={folders} initialRows={folderRows} active={view==='folder'} sidebar={inspectorOpen}
           onCompare={comparison.startCompareWith} onError={showToast}/>
       </div>}
-      {view==='home' && <HomeView imports={imports} sidebar={inspectorOpen} presets={RECENT_PRESETS}
+      {view==='home' && <HomeView desktop={inTauri} history={history} imports={imports} sidebar={inspectorOpen} presets={RECENT_PRESETS}
         onPreset={preset=>comparison.startCompareWith(preset.versions)}/>}
       {view==='compare' && <ComparisonWorkspace comparison={comparison} review={review} inspectorOpen={inspectorOpen}/>}
       <StatusBar

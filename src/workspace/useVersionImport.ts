@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { createPastedVersion, pickLocalFilesTauri, readBrowserFile } from '../lib/fileIO';
-import { folderFromFiles, pickBrowserDirectory } from '../lib/folders';
+import { compareFolders, type FolderRow, folderFromFiles, pickBrowserDirectory } from '../lib/folders';
 import {
   asFile,
   asFolder,
@@ -14,12 +14,13 @@ import {
   type Stage,
   type Target,
 } from '../lib/importSources';
+import { reopenRecent, type HistoryEntry } from '../lib/history';
 import type { Comparison } from './useComparison';
 
 export function useVersionImport(
   inTauri: boolean,
   comparison: Comparison,
-  onFolders: (pair: FolderPair) => void,
+  onFolders: (pair: FolderPair, rows?: FolderRow[]) => void,
   showToast: (message: string) => void,
 ) {
   const [stage, setStage] = useState<Stage>([null, null]);
@@ -31,6 +32,7 @@ export function useVersionImport(
     directoryRef = useRef<HTMLInputElement>(null);
   const targetRef = useRef<Target>('next');
   const session = useRef({ queue: Promise.resolve(), pending: 0, failed: false });
+  const restoring = useRef<typeof session.current | null>(null);
   function set(next: Stage) {
     draft.current = next;
     setStage(next);
@@ -51,6 +53,7 @@ export function useVersionImport(
 
   // Serialize placement (including slow OCR) in gesture order, then route once per batch.
   function ingest(target: Target, read: (progress: (message: string | null) => void) => Promise<Source[]>) {
+    if (restoring.current === session.current) return;
     const appending = comparison.view === 'compare';
     const batch = session.current;
     if (!batch.pending) {
@@ -184,6 +187,32 @@ export function useVersionImport(
   }, [inTauri]);
   return {
     stage,
+    async reopen(entry: HistoryEntry) {
+      if (busy || session.current.pending) return;
+      const batch = session.current;
+      restoring.current = batch;
+      batch.pending++;
+      setBusy(true);
+      setReadError('');
+      try {
+        const items = await reopenRecent(entry, inTauri, paths => nativeSources(paths, message => {
+          if (batch === session.current) setOcrProgress(message);
+        }));
+        if (batch !== session.current) return;
+        const ready = stagedComparison(items);
+        if (ready.error) throw new Error(ready.error);
+        if (ready.files) comparison.startCompareWith(ready.files, entry.view, entry.selection);
+        else if (ready.folders) {
+          const rows = await compareFolders(...ready.folders);
+          if (batch === session.current) onFolders(ready.folders,rows);
+        }
+      } catch (err) {
+        if (batch === session.current) setReadError(err instanceof Error ? err.message : String(err));
+      } finally {
+        if (restoring.current === batch) restoring.current = null;
+        if (batch === session.current) { batch.pending--; setBusy(false); setOcrProgress(null); }
+      }
+    },
     busy,
     ocrProgress,
     error: readError || stagedComparison(stage).error,

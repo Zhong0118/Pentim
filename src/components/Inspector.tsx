@@ -1,3 +1,4 @@
+import { ReportFooter } from './inspector/ReportFooter';
 import { isPagedFormat } from '../lib/format';
 import type { ImageStats } from '../types/pentim';
 import type { Comparison } from '../workspace/useComparison';
@@ -14,11 +15,7 @@ interface InspectorProps {
   imageStats: ImageStats | null;
 }
 
-export function Inspector({ comparison, review, imageStats }: InspectorProps) {
-  if (comparison.activeFamily === 'image') {
-    return <ImageInspector imageStats={imageStats} />;
-  }
-
+function InspectorBody({ comparison, review }: InspectorProps) {
   if (comparison.activeFamily === 'table' && !comparison.tableText) {
     return <WorkbookInspector comparison={comparison.workbook} review={review} />;
   }
@@ -50,8 +47,12 @@ export function Inspector({ comparison, review, imageStats }: InspectorProps) {
       marks={review.marks}
       onToggleMark={review.handleToggleMark}
       review={review}
-      onCopySummary={review.handleCopySummary}
       onJumpNextUnjudged={review.handleJumpNextUnjudged}
     />
   );
+}
+
+export function Inspector(props:InspectorProps) {
+  if (props.comparison.activeFamily==='image') return <ImageInspector imageStats={props.imageStats}/>;
+  return <aside className="review-sidebar"><InspectorBody {...props}/><ReportFooter review={props.review}/></aside>;
 }

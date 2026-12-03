@@ -5,6 +5,7 @@ export const viewLabels = {
   uni: '合并校对',
   ov: '总览',
   original: '原件对照',
+  redline: '合稿红线',
   body: '纯文本',
   pixels: '页面视觉',
   aligned: '智能表格',
@@ -15,7 +16,7 @@ export const viewLabels = {
 } as const;
 export const viewChoices = {
   text: ['split', 'uni'],
-  document: ['original', 'body', 'pixels'],
+  document: ['original', 'redline', 'body', 'pixels'],
   table: ['aligned', 'address'],
   image: ['curtain', 'split', 'pixel'],
 } as const;
@@ -54,10 +55,19 @@ export function readSettings(raw: string | null): AppSettings {
     sendContextOnly: saved.sendContextOnly !== false,
   };
 }
+export function documentViews(family: FormatFamily) {
+  return viewChoices.document.filter(mode =>
+    !(family === 'word' && mode === 'pixels') && !(family === 'presentation' && mode === 'redline'));
+}
+export function restoreView(family: FormatFamily, count: number, views: DefaultViews, saved?: string) {
+  const choices: readonly string[] = family === 'text' ? (count > 2 ? ['ov', ...viewChoices.text] : viewChoices.text)
+    : family === 'table' ? [...viewChoices.table, 'plain'] : family === 'image' ? viewChoices.image : documentViews(family);
+  return saved && choices.includes(saved) ? saved : defaultView(family,count,views);
+}
 export function defaultView(family: FormatFamily, count: number, views: DefaultViews) {
   if (family === 'text') return count >= 3 ? 'ov' : views.text;
   if (family === 'table' || family === 'image') return views[family];
-  return family === 'word' && views.document === 'pixels' ? 'original' : views.document;
+  return documentViews(family).includes(views.document) ? views.document : 'original';
 }
 export const activeModel = (settings: AppSettings) => ({
   provider: settings.provider,
