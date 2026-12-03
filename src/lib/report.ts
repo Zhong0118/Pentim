@@ -16,15 +16,33 @@ export interface ReviewReport {
   files: string[];
   view: string;
   items: ReportItem[];
+  disagreement?: string;
 }
 
 const verdict = (mark?: ReviewMark) => (mark === 'ok' ? '认可' : mark === 'doubt' ? '存疑' : '未判断');
-export function progress(items: ReportItem[]) {
+function reviewCounts(items: ReportItem[]) {
   const units = new Map(items.filter((i) => !i.structural).map((i) => [i.key, i.mark]));
   const marks = [...units.values()];
   const ok = marks.filter((m) => m === 'ok').length,
     doubt = marks.filter((m) => m === 'doubt').length;
-  return `已判断 ${ok + doubt} / ${marks.length} · 认可 ${ok} · 存疑 ${doubt} · 未判断 ${marks.length - ok - doubt}`;
+  return { ok, doubt, total: marks.length };
+}
+
+export function progress(items: ReportItem[]) {
+  const { ok, doubt, total } = reviewCounts(items);
+  return `已判断 ${ok + doubt} / ${total} · 认可 ${ok} · 存疑 ${doubt} · 未判断 ${total - ok - doubt}`;
+}
+
+export function renderSummary(report: ReviewReport) {
+  const counts = reviewCounts(report.items);
+  const lines = [report.title];
+  for (const mark of ['ok', 'doubt'] as const) {
+    lines.push(`${verdict(mark)}（${counts[mark]}）`);
+    const details = report.items.filter(i => !i.structural && i.mark === mark);
+    if (!details.length) lines.push('（无）');
+    for (const i of details) lines.push(`· ${i.location} · ${i.before} → ${i.after}`);
+  }
+  return lines.join('\n');
 }
 
 const html = (text: string) =>
@@ -48,6 +66,7 @@ export function renderMarkdown(report: ReviewReport) {
     '',
     progress(report.items),
   ];
+  if (report.disagreement) out.push('', '## 版本分歧汇总（已缓存 · 仅供参考）', '', fenced(report.disagreement));
   for (const item of report.items) {
     out.push(
       '',
@@ -76,11 +95,11 @@ export function renderHtml(report: ReviewReport, palette = '') {
         html(i.location) +
         '</h2><p>' +
         decision(i) +
-        '</p><h3>原文</h3><pre class="before">' +
+        '</p><h3>原文</h3><pre class="before"><span>' +
         html(i.before) +
-        '</pre><h3>修订</h3><pre class="after">' +
+        '</span></pre><h3>修订</h3><pre class="after"><span>' +
         html(i.after) +
-        '</pre>' +
+        '</span></pre>' +
         (i.note ? '<h3>AI 解读（已缓存 · 仅供参考）</h3><pre>' + html(i.note) + '</pre>' : '') +
         '</section>',
     )
@@ -108,6 +127,7 @@ export function renderHtml(report: ReviewReport, palette = '') {
     '</ul><p>' +
     html(progress(report.items)) +
     '</p>' +
+    (report.disagreement ? '<section><h2>版本分歧汇总（已缓存 · 仅供参考）</h2><pre>'+html(report.disagreement)+'</pre></section>' : '') +
     items +
     '</body></html>'
   );

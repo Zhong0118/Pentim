@@ -3,6 +3,7 @@ import type { DocumentVersion, OverviewResult, OverviewRow, ReviewMark } from '.
 import { VersionTag, renderMarkdownLine, versionLetter } from './BrandMarks';
 
 interface OverviewViewProps {
+  focus?:{key:string;tick:number};
   versions: DocumentVersion[];
   overview: OverviewResult;
   onlyChanged: boolean;
@@ -10,7 +11,7 @@ interface OverviewViewProps {
   savedScrollTop: number;
   onSaveScrollTop: (top: number) => void;
   onSelectRow: (row: OverviewRow) => void;
-  onJumpToPair: (targetVersionId: string, row: OverviewRow, insertText?: string) => void;
+  onJumpToPair: (targetVersionId: string, row: OverviewRow) => void;
   rowMarks: Record<string, ReviewMark>;
 }
 
@@ -22,6 +23,7 @@ const GLYPH: Record<'s' | 'm' | 'd' | 'a', string> = {
 };
 
 export function OverviewView({
+  focus,
   versions,
   overview,
   onlyChanged,
@@ -41,6 +43,11 @@ export function OverviewView({
     }
   }, [overview.baseId, savedScrollTop]);
 
+  const previousFocus = useRef(focus);
+  useLayoutEffect(()=>{
+    if(focus && previousFocus.current !== focus)scrollerRef.current?.querySelector<HTMLElement>('[data-row-key="'+CSS.escape(focus.key)+'"]')?.scrollIntoView({block:'center'});
+    previousFocus.current = focus;
+  },[focus]);
   const visibleRows = overview.rows.filter(
     (row) => !onlyChanged || row.changed || row.isHeading,
   );
@@ -93,7 +100,7 @@ export function OverviewView({
 
             return (
               <div
-                key={row.key}
+                key={row.key} data-row-key={row.key} aria-current={isSel || undefined}
                 onClick={() => onSelectRow(row)}
                 className="relative grid cursor-pointer items-baseline gap-x-1 border-b py-2 pr-3.5 transition-colors hover:bg-[var(--surface-hover)]"
                 style={{
@@ -166,11 +173,7 @@ export function OverviewView({
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  onJumpToPair(
-                                    vid,
-                                    row,
-                                    group.kind === 'a' ? group.text : undefined,
-                                  );
+                                  onJumpToPair(vid, row);
                                 }}
                                 title={`进入 ${versionLetter(versions, overview.baseId)} ↔ ${versionLetter(versions, vid)} 并排对照`}
                                 className="rounded-[4px] transition-transform hover:scale-105"
@@ -187,18 +190,14 @@ export function OverviewView({
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              onJumpToPair(
-                                group.versionIds[0],
-                                row,
-                                group.kind === 'a' ? group.text : undefined,
-                              );
+                              onJumpToPair(group.versionIds[0], row);
                             }}
                             className="min-w-0 flex-1 text-left break-words hover:underline"
                           >
                             {group.kind === 'm' && group.mergedSegs
                               ? renderMarkdownLine(group.text, group.mergedSegs)
                               : group.kind === 'a'
-                                ? `+ ${group.text}`
+                                ? <span className="whitespace-pre-wrap">{`+ ${group.text}`}</span>
                                 : group.text}
                           </button>
                         </div>
@@ -235,11 +234,7 @@ export function OverviewView({
                       disabled={!isClickable}
                       onClick={(e) => {
                         e.stopPropagation();
-                        const ins =
-                          row.type === 'insert'
-                            ? row.groups.find((g) => g.versionIds.includes(vid))?.text
-                            : undefined;
-                        onJumpToPair(vid, row, ins);
+                        onJumpToPair(vid, row);
                       }}
                       title={
                         isClickable

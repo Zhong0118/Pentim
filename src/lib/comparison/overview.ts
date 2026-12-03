@@ -1,4 +1,6 @@
-import type { DocumentVersion, InlineSegment, OverviewResult, OverviewRow, OverviewVariantGroup } from '../../types/pentim';
+import type {
+  DocumentVersion, InlineSegment, OverviewResult, OverviewRow, OverviewVariantGroup, PairDiffResult, SourceLineRange,
+} from '../../types/pentim';
 import { computePairDiff } from './pairDiff.ts';
 
 export function computeOverview(
@@ -17,7 +19,7 @@ export function computeOverview(
 
   const perVersion: Record<
     string,
-    { lineMap: Map<number, PerLineEntry>; inserts: Map<number, string[]> }
+    { lineMap: Map<number, PerLineEntry>; inserts: Map<number, SourceLineRange> }
   > = {};
   const perVersionChangeCount: Record<string, number> = {};
 
@@ -25,7 +27,7 @@ export function computeOverview(
     const diff = computePairDiff(base, other);
     perVersionChangeCount[other.id] = diff.changes.length;
     const lineMap = new Map<number, PerLineEntry>();
-    const inserts = new Map<number, string[]>();
+    const inserts = new Map<number, SourceLineRange>();
     let lastBaseIdx = -1;
 
     for (const r of diff.rows) {
@@ -41,12 +43,9 @@ export function computeOverview(
       } else if (r.kind === 'd' && r.leftIdx != null) {
         lineMap.set(r.leftIdx, { kind: 'd' });
       } else if (r.kind === 'a' && r.rightIdx != null) {
-        const txt = (other.lines ?? [])[r.rightIdx];
-        if (txt.trim()) {
-          const list = inserts.get(lastBaseIdx) ?? [];
-          list.push(txt);
-          inserts.set(lastBaseIdx, list);
-        }
+        const range = inserts.get(lastBaseIdx);
+        if (range) range.end = r.rightIdx + 1;
+        else inserts.set(lastBaseIdx, { start: r.rightIdx, end: r.rightIdx + 1 });
       }
     }
     perVersion[other.id] = { lineMap, inserts };
@@ -58,31 +57,24 @@ export function computeOverview(
   let allChangedCount = 0;
 
   const pushInsertsAfter = (afterBaseIdx: number) => {
-    const grouped = new Map<string, string[]>();
+    const grouped = new Map<string, OverviewVariantGroup>();
+    const insertRanges: Record<string, SourceLineRange> = {};
+    const statuses: OverviewRow['statuses'] = {};
     for (const other of others) {
-      for (const text of perVersion[other.id].inserts.get(afterBaseIdx) ?? []) {
-        const ids = grouped.get(text) ?? [];
-        if (!ids.includes(other.id)) ids.push(other.id);
-        grouped.set(text, ids);
-      }
+      const range = perVersion[other.id].inserts.get(afterBaseIdx);
+      statuses[other.id] = range ? 'a' : 's';
+      if (!range) continue;
+      insertRanges[other.id] = range;
+      const lines = (other.lines ?? []).slice(range.start, range.end);
+      const key = JSON.stringify(lines);
+      const group = grouped.get(key);
+      if (group) group.versionIds.push(other.id);
+      else grouped.set(key, { key, kind: 'a', versionIds: [other.id], text: lines.join('\n') });
     }
-    if (grouped.size === 0) return;
-
+    if (!grouped.size) return;
     insertBlockCount++;
-    const statuses: Record<string, 's' | 'm' | 'd' | 'a'> = {};
-    for (const other of others) {
-      const hasAny = [...grouped.values()].some((ids) => ids.includes(other.id));
-      statuses[other.id] = hasAny ? 'a' : 's';
-    }
-    const allChanged = others.length > 0 && others.every((o) => statuses[o.id] === 'a');
+    const allChanged = others.every(other => statuses[other.id] === 'a');
     if (allChanged) allChangedCount++;
-
-    const groups: OverviewVariantGroup[] = [...grouped.entries()].map(([text, versionIds]) => ({
-      key: `a|${text}`,
-      kind: 'a',
-      versionIds,
-      text,
-    }));
 
     rows.push({
       key: `${reviewScope}:ins:${afterBaseIdx}`,
@@ -96,7 +88,8 @@ export function computeOverview(
       changed: true,
       allChanged,
       statuses,
-      groups,
+      groups: [...grouped.values()],
+      insertRanges,
     });
   };
 
@@ -128,7 +121,7 @@ export function computeOverview(
 
     const changed = groups.length > 0;
     const isBlank = line.trim().length === 0;
-    if (!isBlank) {
+    if (changed || !isBlank) {
       const allChanged = others.length > 0 && others.every((o) => statuses[o.id] !== 's');
       if (changed) {
         changedLineCount++;
@@ -159,4 +152,15 @@ export function computeOverview(
     allChangedCount,
     perVersionChangeCount,
   };
+}
+
+/** Resolve against the displayed pair, whose filters can change the change indices. */
+export function overviewChangeIndex(row: OverviewRow, targetId: string, pair: PairDiffResult) {
+  if (row.type === 'line') {
+    return pair.rows.find(r => r.leftIdx === row.baseLineIdx && r.changeIdx !== null)?.changeIdx;
+  }
+  const range = row.insertRanges?.[targetId];
+  if (!range) return;
+  return pair.rows.find(r => r.kind === 'a' && r.rightIdx !== null &&
+    r.rightIdx >= range.start && r.rightIdx < range.end)?.changeIdx;
 }

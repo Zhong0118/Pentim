@@ -67,12 +67,10 @@ export function useReview(
   }
 
   const handleCopySummary = async () => {
-    const report = compileReport(comparison,marks);
-    const lines = (mark:ReviewMark) => report.items.filter(i=>i.mark===mark).map(i=>'· '+i.location+' · '+i.before+' → '+i.after);
-    const ok = lines('ok'), doubt = lines('doubt');
-    const txt = [report.title,'认可（'+ok.length+'）',...(ok.length ? ok : ['（无）']),'存疑（'+doubt.length+'）',...(doubt.length ? doubt : ['（无）'])].join('\n');
+    const [{ compileReport }, { renderSummary }] = await Promise.all([import('../lib/reviewReport'), import('../lib/report')]);
+    const report = compileReport(comparison, marks);
     try {
-      await navigator.clipboard.writeText(txt);
+      await navigator.clipboard.writeText(renderSummary(report));
       showToast('已复制审阅摘要');
     } catch {
       showToast('当前环境不允许访问剪贴板');

@@ -25,9 +25,16 @@ export function compileReport(c: Comparison, marks: Record<string, ReviewMark>):
             : row.baseLineIdx < 0
               ? '文首插入'
               : '第 ' + (row.baseLineIdx + 1) + ' 行后插入';
+        const targets = group.versionIds.map(id => {
+          const range = row.insertRanges?.[id];
+          if (!range) return name(id);
+          const first = range.start + 1;
+          const lines = first === range.end ? String(first) : first + '–' + range.end;
+          return name(id) + '（第 ' + lines + ' 行）';
+        });
         add(
           row.key,
-          location + ' · ' + name(c.overview.baseId) + ' → ' + group.versionIds.map(name).join(' / '),
+          location + ' · ' + name(c.overview.baseId) + ' → ' + targets.join(' / '),
           group.kind === 'a' ? '' : row.baseText,
           group.kind === 'd' ? '' : group.text,
         );

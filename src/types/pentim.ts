@@ -95,6 +95,9 @@ export interface OverviewVariantGroup {
   mergedSegs?: InlineSegment[];
 }
 
+/** Zero-based, half-open line interval in a target version. */
+export interface SourceLineRange { start: number; end: number }
+
 export interface OverviewRow {
   key: string;
   type: 'line' | 'insert';
@@ -105,6 +108,7 @@ export interface OverviewRow {
   allChanged: boolean;
   statuses: Record<string, 's' | 'm' | 'd' | 'a'>;
   groups: OverviewVariantGroup[];
+  insertRanges?: Record<string, SourceLineRange>;
 }
 
 export interface OverviewResult {

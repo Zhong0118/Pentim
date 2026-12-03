@@ -4,7 +4,8 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type {
   DefaultViews, DocumentVersion, FilterKind, ImageCompareMode, OverviewRow, TextCompareMode,
 } from '../types/pentim';
-import { computeOverview, computePairDiff } from '../lib/diffEngine';
+import { computeOverview, overviewChangeIndex } from '../lib/comparison/overview';
+import { computePairDiff } from '../lib/diffEngine';
 import { sheetTextLines } from '../lib/comparison/workbook';
 import { useWorkbookComparison } from './useWorkbookComparison';
 import { usePageComparison } from './usePageComparison';
@@ -33,6 +34,7 @@ export function useComparison(showToast: (message: string) => void, defaults: De
   const [filter, setFilter] = useState<FilterKind>('all');
   const [activeChangeIdx, setActiveChangeIdx] = useState(0);
   const [flashNonce, setFlashNonce] = useState(0);
+  const [overviewFocus,setOverviewFocus] = useState<{key:string;tick:number}>();
   const [selectedOvKey, setSelectedOvKey] = useState<string | null>(null);
 
   const [sourceMode, setSourceMode] = useState<DefaultViews['document']>('original');
@@ -171,39 +173,26 @@ export function useComparison(showToast: (message: string) => void, defaults: De
     setFlashNonce((n) => n + 1);
   };
 
-  const handleJumpFromOverview = (
-    targetVersionId: string,
-    row?: OverviewRow,
-    insertText?: string,
-  ) => {
-    const baseVer = versions.find((v) => v.id === baseId) ?? versions[0];
-    const targetVer = versions.find((v) => v.id === targetVersionId);
+  const handleJumpFromOverview = (targetVersionId: string, row?: OverviewRow) => {
+    const baseVer = versions.find(v => v.id === baseId) ?? versions[0];
+    const targetVer = versions.find(v => v.id === targetVersionId);
     if (!baseVer || !targetVer) return;
 
-    const computed = computePairDiff(baseVer, targetVer, options);
     let targetChangeIdx = 0;
-
     if (row) {
-      if (row.type === 'line') {
-        const hit = computed.rows.find((r) => r.leftIdx === row.baseLineIdx && r.changeIdx != null);
-        if (hit && hit.changeIdx != null) targetChangeIdx = hit.changeIdx;
-      } else if (insertText) {
-        // Match insertion near row.baseLineIdx so duplicate lines don't jump to the wrong block
-        let lastBase = -1;
-        for (const r of computed.rows) {
-          if (r.leftIdx != null) lastBase = r.leftIdx;
-          if (
-            r.kind === 'a' &&
-            r.rightIdx != null &&
-            lastBase === row.baseLineIdx &&
-            (targetVer.lines ?? [])[r.rightIdx] === insertText &&
-            r.changeIdx != null
-          ) {
-            targetChangeIdx = r.changeIdx;
-            break;
-          }
+      let hit = overviewChangeIndex(row, targetVersionId, computePairDiff(baseVer, targetVer, textOptions));
+      if (hit == null && (textOptions?.ignoreSpace || textOptions?.ignoreCase)) {
+        // The overview includes exact changes, even when the pair was previously filtered.
+        hit = overviewChangeIndex(row, targetVersionId, computePairDiff(baseVer, targetVer));
+        if (hit != null) {
+          setIgnoreSpace(false);
+          setIgnoreCase(false);
+          showToast('已恢复精确比较，显示所选改动');
         }
       }
+      if (hit == null) return;
+      targetChangeIdx = hit;
+      setSelectedOvKey(row.key);
     }
 
     setLeftId(baseVer.id);
@@ -277,6 +266,7 @@ export function useComparison(showToast: (message: string) => void, defaults: De
     versions, mixedBody: versions !== sources, leftVer, rightVer, baseId, activeFamily, selectBase,
     handleSelectSide, handleSwapCompare, handleJumpFromOverview,
     textMode, changeTextMode, imageMode, setImageMode, onlyChanged, setOnlyChanged,
+    overviewFocus, focusOverview(key:string){setSelectedOvKey(key);setOverviewFocus(prev=>({key,tick:(prev?.tick??0)+1}));},
     tableText, pairDiff, overview, selectedOverviewRow, setSelectedOvKey, overviewScrollRef,
     filter, changeFilter, activeChangeIdx, flashNonce, jumpToChange, pageComparison,
     workbook: {...workbook, selectSheet(name:string) {
