@@ -273,7 +273,7 @@ export function useComparison(showToast: (message: string) => void, defaults: De
     setIgnoreCase(value: boolean) { setIgnoreCase(value); setActiveChangeIdx(0); setFilter('all'); },
     pdfRerun, sourceMode, setSourceMode, byAddress, setByAddress,
     view, showFolder: () => setView('folder'), goHome: () => { latestVersions.current = []; setVersions([]); setView('home'); }, startCompareWith, appendVersions,
-    sources, currentMode,
+    sources, currentMode, currentSources: () => latestVersions.current,
     versions, mixedBody: versions !== sources, leftVer, rightVer, baseId, activeFamily, selectBase,
     handleSelectSide, handleSwapCompare, handleJumpFromOverview,
     textMode, changeTextMode, imageMode, setImageMode, onlyChanged, setOnlyChanged,

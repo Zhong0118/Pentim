@@ -69,7 +69,7 @@ export function FolderCompare({ sources, initialRows, active, sidebar, onCompare
         sources.map(async (source) => {
           if (source.path) return readTauriPath(source.path + '/' + path);
           const file = source.entries?.get(path);
-          if (!file) throw new Error('文件已不可用，请重新选择文件夹');
+          if (!file) throw new Error(`「${path}」已不可用，请重新选择文件夹`);
           return { ...(await readBrowserFile(file)), displayPath: source.name + '/' + path };
         }),
       );
@@ -81,7 +81,7 @@ export function FolderCompare({ sources, initialRows, active, sidebar, onCompare
         onCompare(files);
       }
     } catch (err) {
-      if (live.current) onError(String(err));
+      if (live.current) onError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
     }

@@ -1,5 +1,5 @@
 import type { DocumentVersion } from '../types/pentim';
-import type { FolderSource } from './folders';
+import { folderFromFiles, type FolderSource } from './folders.ts';
 import { readBrowserFile, readTauriPath } from './fileIO.ts';
 import { checkCompatibility } from './format.ts';
 
@@ -10,7 +10,7 @@ export type FolderPair = [FolderSource, FolderSource];
 export const asFile = (value: DocumentVersion): Source => ({ kind: 'file', value });
 export const asFolder = (value: FolderSource): Source => ({ kind: 'folder', value });
 
-export function placeSources(stage: Stage, incoming: Source[], target: Target): Stage {
+export function placeSources<T>(stage: (T | null)[], incoming: T[], target: Target): (T | null)[] {
   if (!incoming.length) return stage;
   if (incoming.length > 5) throw new Error('一组最多比较 5 个版本');
   if (!stage.some(Boolean) && incoming.length > 1) return [...incoming];
@@ -46,17 +46,48 @@ export function stagedComparison(stage: Stage) {
 }
 
 type Progress = (message: string | null) => void;
+export interface ImportCandidate {
+  kind: Source['kind'];
+  read: (progress: Progress) => Promise<Source>;
+}
 
-export async function nativeSources(paths: string[], progress: Progress): Promise<Source[]> {
+export async function readImport(stage: Stage, target: Target, incoming: ImportCandidate[], progress: Progress, appendOnly = false) {
+  const slots = placeSources(stage.map(s => s?.kind ?? null), incoming.map(s => s.kind), target);
+  if (slots.filter(kind => kind === 'folder').length > 2) throw new Error('文件夹按两份比较，请替换现有文件夹');
+  if (appendOnly && incoming.some(s => s.kind === 'folder')) throw new Error('文件比较中只能追加文件');
+  return Promise.all(incoming.map(item => item.read(progress)));
+}
+
+export async function nativeCandidates(paths: string[]): Promise<ImportCandidate[]> {
+  if (paths.length > 5) throw new Error('一组最多比较 5 个版本');
+  if (!paths.length) return [];
   const { invoke } = await import('@tauri-apps/api/core');
   const kinds = await invoke<('file' | 'directory')[]>('inspect_paths', { paths });
-  return Promise.all(
-    paths.map(async (path, i) =>
-      kinds[i] === 'directory'
-        ? asFolder({ name: path.split('/').pop() || path, path })
-        : asFile(await readTauriPath(path, progress)),
-    ),
-  );
+  return paths.map((path, i) => kinds[i] === 'directory'
+    ? { kind: 'folder', read: async () => asFolder({ name: path.split('/').pop() || path, path }) }
+    : { kind: 'file', read: async progress => asFile(await readTauriPath(path, progress)) });
+}
+
+export async function pickNativeCandidates(directory: boolean) {
+  const { open } = await import('@tauri-apps/plugin-dialog');
+  const selected = await open({ multiple: true, directory });
+  return nativeCandidates(selected ? [selected].flat() : []);
+}
+
+export function fileCandidate(file: File): ImportCandidate {
+  return { kind: 'file', read: async progress => asFile(await readBrowserFile(file, progress)) };
+}
+
+// webkitdirectory provides files with relative paths, possibly from multiple roots.
+export function directoryCandidates(files: FileList): ImportCandidate[] {
+  const roots = new Map<string, File[]>();
+  for (const file of files) {
+    const root = file.webkitRelativePath.split('/')[0];
+    const group = roots.get(root);
+    if (group) group.push(file);
+    else roots.set(root, [file]);
+  }
+  return [...roots.values()].map(group => ({ kind: 'folder', read: async () => asFolder(folderFromFiles(group)) }));
 }
 
 async function readEntry(entry: FileSystemEntry, progress: Progress): Promise<Source> {
@@ -81,18 +112,15 @@ async function readEntry(entry: FileSystemEntry, progress: Progress): Promise<So
   return asFolder({ name: entry.name, entries });
 }
 
-export function droppedSources(transfer: DataTransfer, progress: Progress) {
+export function droppedCandidates(transfer: DataTransfer): ImportCandidate[] {
   // Entries and File handles must be captured during the drop event.
   const items = Array.from(transfer.items).filter((item) => item.kind === 'file');
-  if (!items.length)
-    return Promise.all(Array.from(transfer.files, async (file) => asFile(await readBrowserFile(file, progress))));
-  return Promise.all(
-    items.map(async (item) => {
-      const entry = item.webkitGetAsEntry?.();
-      if (entry) return readEntry(entry, progress);
-      const file = item.getAsFile();
-      if (!file) throw new Error('无法读取拖入项目，请使用打开文件或打开文件夹');
-      return asFile(await readBrowserFile(file, progress));
-    }),
-  );
+  if (!items.length) return Array.from(transfer.files, fileCandidate);
+  return items.map(item => {
+    const entry = item.webkitGetAsEntry?.();
+    if (entry) return { kind: entry.isDirectory ? 'folder' : 'file', read: progress => readEntry(entry, progress) };
+    const file = item.getAsFile();
+    if (!file) throw new Error('无法读取拖入项目，请使用打开文件或打开文件夹');
+    return fileCandidate(file);
+  });
 }

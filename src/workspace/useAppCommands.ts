@@ -4,11 +4,11 @@ import { openNewNativeWindow } from '../lib/fileIO';
 interface AppCommands {
   inTauri: boolean;
   comparing: boolean;
-  settingsOpen: boolean;
+  modalOpen: boolean;
   openSettings: () => void;
   goHome: () => void;
   openFile: () => void;
-  paste: (text?: string, images?: File[]) => void;
+  paste: (text?: string, files?: File[]) => void;
   stepChange: (delta: 1 | -1) => void;
   showToast: (message: string) => void;
 }
@@ -21,7 +21,7 @@ function isEditable(target: EventTarget | null) {
 export function useAppCommands(commands: AppCommands) {
   const { inTauri } = commands;
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    if (commands.settingsOpen) return;
+    if (commands.modalOpen) return;
     if (event.metaKey || event.ctrlKey) {
       switch (event.key.toLowerCase()) {
         case ',':
@@ -44,7 +44,7 @@ export function useAppCommands(commands: AppCommands) {
           return;
       }
     }
-    if (isEditable(event.target) || commands.settingsOpen || !commands.comparing || !event.altKey) return;
+    if (isEditable(event.target) || !commands.comparing || !event.altKey) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       commands.stepChange(event.key === 'ArrowDown' ? 1 : -1);
@@ -52,12 +52,12 @@ export function useAppCommands(commands: AppCommands) {
   });
 
   const onPaste = useEffectEvent((event: ClipboardEvent) => {
-    if (commands.settingsOpen || isEditable(event.target)) return;
+    if (commands.modalOpen || isEditable(event.target)) return;
     const text = event.clipboardData?.getData('text/plain');
-    const images = Array.from(event.clipboardData?.files ?? []).filter(f => f.type.startsWith('image/'));
-    if (text?.trim() || images.length) {
+    const files = Array.from(event.clipboardData?.files ?? []);
+    if (text?.trim() || files.length) {
       event.preventDefault();
-      commands.paste(text, images);
+      commands.paste(text, files);
     }
   });
 
@@ -70,7 +70,7 @@ export function useAppCommands(commands: AppCommands) {
     };
   }, []);
 
-  const openSettings = useEffectEvent(commands.openSettings);
+  const openSettings = useEffectEvent(() => { if (!commands.modalOpen) commands.openSettings(); });
   useEffect(() => {
     if (!inTauri) return;
     let active = true;

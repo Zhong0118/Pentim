@@ -1,6 +1,7 @@
 import { read, set_cptable, utils } from 'xlsx';
 import type { CellObject, WorkSheet } from 'xlsx';
 import type { SheetCell, WorkbookSheet } from '../../types/workbook';
+import { readFileText } from '../fileText.ts';
 
 function content(cell: CellObject): Pick<SheetCell, 'type' | 'value'> | undefined {
   if (cell.f !== undefined) {
@@ -38,13 +39,10 @@ function readSheet(name: string, sheet: WorkSheet): WorkbookSheet {
 }
 
 export async function readWorkbook(file: File): Promise<WorkbookSheet[]> {
+  const ext = file.name.split('.').pop()?.toLowerCase();
+  const text = ext === 'csv' || ext === 'tsv' ? (await readFileText(file)).replace(/\r\n?/g, '\n') : undefined;
   try {
-    const ext = file.name.split('.').pop()?.toLowerCase();
-    if (ext === 'csv' || ext === 'tsv') {
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      const encoding = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le'
-        : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : 'utf-8';
-      const text = new TextDecoder(encoding).decode(bytes).replace(/\r\n?/g, '\n');
+    if (text !== undefined) {
       // An explicit separator directive keeps SheetJS from sniffing literal XML/HTML cells as a different format.
       const sep = ext === 'tsv' ? '\t' : ',';
       const input = /^sep=.\n/i.test(text) ? text : 'sep='+sep+'\n'+text;

@@ -1,6 +1,7 @@
 import type { DocumentVersion } from '../types/pentim';
 import { detectFormat, fileExtension, sniffMime } from './format.ts';
 import { readImageUrl } from './formats/image.ts';
+import { readFileText } from './fileText.ts';
 
 type ImportProgress = (message: string | null) => void;
 
@@ -23,24 +24,25 @@ function parentFolderHint(fullPath: string): string {
 
 export async function readTauriPath(filePath: string, onProgress?: ImportProgress): Promise<DocumentVersion> {
   const { invoke } = await import('@tauri-apps/api/core');
-  const bytes = await invoke<ArrayBuffer | number[]>('read_local_file', { path: filePath });
-  const buffer = Array.isArray(bytes) ? Uint8Array.from(bytes) : bytes;
   const name = filePath.split('/').pop() || '未命名文件';
+  const bytes = await invoke<ArrayBuffer | number[]>('read_local_file', { path: filePath }).catch(reason => {
+    throw new Error(`无法读取「${name}」：${reason}`);
+  });
+  const buffer = Array.isArray(bytes) ? Uint8Array.from(bytes) : bytes;
   const version = await readBrowserFile(new File([buffer], name), onProgress);
   return { ...version, source: parentFolderHint(filePath), path: filePath };
 }
 
-export async function pickLocalFilesTauri(multiple: boolean, onProgress?: ImportProgress, accept = ''): Promise<DocumentVersion[]> {
-  const { open } = await import('@tauri-apps/plugin-dialog');
-  const extensions = accept.split(',').map(ext => ext.replace(/^\./, '')).filter(Boolean);
-  const selected = await open({ multiple, directory: false,
-    filters: extensions.length ? [{ name: extensions.join(' / ').toUpperCase(), extensions }] : undefined });
-  if (!selected) return [];
-  const paths = Array.isArray(selected) ? selected : [selected];
-  return Promise.all(paths.map(path => readTauriPath(path, onProgress)));
+export async function readBrowserFile(file: File, onProgress?: ImportProgress): Promise<DocumentVersion> {
+  try {
+    return await parseFile(file, onProgress);
+  } catch (err) {
+    if (err instanceof Error && err.message.includes(file.name)) throw err;
+    throw new Error(`无法读取「${file.name}」：${err instanceof Error ? err.message : String(err)}`);
+  }
 }
 
-export async function readBrowserFile(file: File, onProgress?: ImportProgress): Promise<DocumentVersion> {
+async function parseFile(file: File, onProgress?: ImportProgress): Promise<DocumentVersion> {
   const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   const mime = sniffMime(header) ?? file.type;
   const fmt = detectFormat(file.name, mime);
@@ -74,11 +76,14 @@ export async function readBrowserFile(file: File, onProgress?: ImportProgress): 
     version.sheets = await readWorkbook(file);
   } else if (fmt.family === 'image') {
     version.dataUrl = await readImageUrl(file.slice(0, file.size, fmt.imageMime));
+    const image = new Image();
+    image.src = version.dataUrl;
+    await image.decode().catch(() => { throw new Error(`「${file.name}」无法解码为图片，请确认格式受支持且文件完整。`); });
   } else if (fmt.family === 'text') {
     if (mime === 'application/zip') {
-      throw new Error(`暂不支持比较 ${file.name}`);
+      throw new Error(`「${file.name}」是压缩包，请解压后选择其中的文件。`);
     }
-    version.lines = normalizeLines(await file.text());
+    version.lines = normalizeLines(await readFileText(file));
   }
   return version;
 }

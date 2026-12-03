@@ -1,13 +1,11 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { isTauriRuntime } from './lib/fileIO';
 import { RECENT_PRESETS } from './lib/sampleData';
 import { versionLetter } from './components/BrandMarks';
-import { ComparisonWorkspace } from './components/ComparisonWorkspace';
 import type { FolderRow } from './lib/folders';
 import type { FolderPair } from './lib/importSources';
 import { FolderCompare } from './components/import/FolderCompare';
 import { HomeView } from './components/HomeView';
-import { SettingsDialog } from './components/SettingsDialog';
 import { StatusBar } from './components/StatusBar';
 import { Toolbar } from './components/Toolbar';
 import { useAppCommands } from './workspace/useAppCommands';
@@ -16,6 +14,11 @@ import { useComparison } from './workspace/useComparison';
 import { usePreferences } from './workspace/usePreferences';
 import { useReview } from './workspace/useReview';
 import { useVersionImport } from './workspace/useVersionImport';
+
+const ComparisonWorkspace = lazy(() => import('./components/ComparisonWorkspace').then(m => ({ default: m.ComparisonWorkspace })));
+
+const SettingsDialog = lazy(() => import('./components/SettingsDialog').then(m => ({ default: m.SettingsDialog })));
+const ImportErrorDialog = lazy(() => import('./components/import/ImportErrorDialog'));
 
 export function App() {
   const inTauri = useMemo(() => isTauriRuntime(), []);
@@ -33,18 +36,19 @@ export function App() {
   const comparison = useComparison(showToast, preferences.settings.defaultViews);
   const [folders, setFolders] = useState<FolderPair | null>(null);
   const [folderRows,setFolderRows] = useState<FolderRow[]>();
-  const imports = useVersionImport(inTauri, comparison, (pair, rows) => { setFolderRows(rows); setFolders(pair); comparison.showFolder(); }, showToast);
+  const [importError, setImportError] = useState('');
+  const imports = useVersionImport(inTauri, comparison, (pair, rows) => { setFolderRows(rows); setFolders(pair); comparison.showFolder(); },
+    setImportError, () => { setFolders(null); comparison.goHome(); });
   const history = useHistory(comparison, folders);
   const review = useReview(comparison, preferences.settings, showToast);
   const { view, versions, activeFamily, textMode } = comparison;
   const openSettings = () => preferences.setSettingsOpen(true);
 
   function newComparison() { imports.reset(); setFolders(null); comparison.goHome(); }
-  function openFile() { if (view === 'folder') newComparison(); imports.openFiles(); }
 
   useAppCommands({
-    inTauri, comparing: view === 'compare', settingsOpen: preferences.settingsOpen,
-    openSettings, goHome: newComparison, openFile,
+    inTauri, comparing: view === 'compare', modalOpen: preferences.settingsOpen || !!importError,
+    openSettings, goHome: newComparison, openFile: imports.openFiles,
     paste: imports.paste, stepChange: comparison.stepChange, showToast,
   });
 
@@ -54,7 +58,7 @@ export function App() {
       onDrop={event => {
         if (!inTauri && view === 'compare') {
           event.preventDefault();
-          if (!preferences.settingsOpen) imports.drop('next', event.dataTransfer);
+          if (!preferences.settingsOpen && !importError) imports.drop('next', event.dataTransfer);
         }
       }}>
       <input
@@ -70,11 +74,11 @@ export function App() {
         onToggleInspector={()=>setInspectorOpen(v=>!v)} onNew={newComparison} onBack={()=>{imports.reset(); comparison.showFolder();}} onSettings={openSettings}/>
       {folders && <div className={view==='folder' ? 'flex min-h-0 flex-1' : 'hidden'}>
         <FolderCompare sources={folders} initialRows={folderRows} active={view==='folder'} sidebar={inspectorOpen}
-          onCompare={comparison.startCompareWith} onError={showToast}/>
+          onCompare={comparison.startCompareWith} onError={setImportError}/>
       </div>}
       {view==='home' && <HomeView desktop={inTauri} history={history} imports={imports} sidebar={inspectorOpen} presets={RECENT_PRESETS}
         onPreset={preset=>comparison.startCompareWith(preset.versions)}/>}
-      {view==='compare' && <ComparisonWorkspace comparison={comparison} review={review} inspectorOpen={inspectorOpen}/>}
+      {view==='compare' && <Suspense fallback={<div className="flex-1" role="status">正在打开比较…</div>}><ComparisonWorkspace comparison={comparison} review={review} inspectorOpen={inspectorOpen}/></Suspense>}
       <StatusBar
         leftPrimary={imports.ocrProgress ?? (
           view === 'folder' ? '目录对比' : view === 'home'
@@ -98,13 +102,14 @@ export function App() {
         onCycleTheme={preferences.cycleTheme}
       />
 
-      {preferences.settingsOpen && <SettingsDialog
+      {preferences.settingsOpen && <Suspense fallback={null}><SettingsDialog
         open={preferences.settingsOpen}
         onOpenChange={preferences.setSettingsOpen}
         settings={preferences.settings} clearCache={review.clearCache}
         onSave={preferences.saveSettings}
-      />}
+      /></Suspense>}
 
+      {importError && <Suspense fallback={null}><ImportErrorDialog message={importError} close={() => { setImportError(''); imports.dismissError(); }}/></Suspense>}
       {toastMsg && (
         <div
           role="status"

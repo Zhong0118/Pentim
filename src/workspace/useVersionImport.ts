@@ -1,16 +1,20 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { createPastedVersion, pickLocalFilesTauri, readBrowserFile } from '../lib/fileIO';
-import { compareFolders, type FolderRow, folderFromFiles, pickBrowserDirectory } from '../lib/folders';
+import { clipboardCandidates } from '../lib/clipboardImport';
+import { compareFolders, type FolderRow, pickBrowserDirectory } from '../lib/folders';
 import {
   asFile,
   asFolder,
-  droppedSources,
-  nativeSources,
+  directoryCandidates,
+  droppedCandidates,
+  fileCandidate,
+  nativeCandidates,
+  pickNativeCandidates,
+  readImport,
   placeSources,
   removeSource,
   stagedComparison,
   type FolderPair,
-  type Source,
+  type ImportCandidate,
   type Stage,
   type Target,
 } from '../lib/importSources';
@@ -21,26 +25,25 @@ export function useVersionImport(
   inTauri: boolean,
   comparison: Comparison,
   onFolders: (pair: FolderPair, rows?: FolderRow[]) => void,
-  showToast: (message: string) => void,
+  onError: (message: string) => void,
+  leaveFolder: () => void,
 ) {
   const [stage, setStage] = useState<Stage>([null, null]);
   const draft = useRef(stage);
   const [busy, setBusy] = useState(false);
   const [ocrProgress, setOcrProgress] = useState<string | null>(null);
-  const [readError, setReadError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null),
     directoryRef = useRef<HTMLInputElement>(null);
   const targetRef = useRef<Target>('next');
-  const session = useRef({ queue: Promise.resolve(), pending: 0, failed: false });
+  const session = useRef({ queue: Promise.resolve(), pending: 0, awaitingDismissal: false });
   const restoring = useRef<typeof session.current | null>(null);
   function set(next: Stage) {
     draft.current = next;
     setStage(next);
   }
   function reset() {
-    session.current = { queue: Promise.resolve(), pending: 0, failed: false };
+    session.current = { queue: Promise.resolve(), pending: 0, awaitingDismissal: false };
     set([null, null]);
-    setReadError('');
     setBusy(false);
     setOcrProgress(null);
   }
@@ -48,49 +51,52 @@ export function useVersionImport(
   function enterIfReady(next: Stage) {
     const ready = stagedComparison(next);
     if (ready.files) comparison.startCompareWith(ready.files);
-    else if (ready.folders) onFolders(ready.folders);
+    else if (ready.folders) {
+      onFolders(ready.folders);
+      set([null, null]);
+    }
   }
 
-  // Serialize placement (including slow OCR) in gesture order, then route once per batch.
-  function ingest(target: Target, read: (progress: (message: string | null) => void) => Promise<Source[]>) {
-    if (restoring.current === session.current) return;
-    const appending = comparison.view === 'compare';
+  // Capture picker/drop handles within the gesture. Only the head of the queue may read content.
+  function ingest(target: Target, prepare: () => ImportCandidate[] | Promise<ImportCandidate[]>) {
     const batch = session.current;
-    if (!batch.pending) {
-      batch.failed = false;
-      setReadError('');
-    }
+    if (restoring.current === batch) return;
+    const appending = comparison.view === 'compare';
     batch.pending++;
     setBusy(true);
-    const reading = read((message) => {
-      if (session.current === batch) setOcrProgress(message);
-    }).then(
-      (items) => ({ items }),
+    const prepared = (async () => prepare())().then(
+      candidates => ({ candidates }),
       (reason: unknown) => ({ reason }),
     );
     batch.queue = batch.queue.then(async () => {
-      const result = await reading;
+      const result = await prepared;
       if (session.current !== batch) return;
+      let reading = true;
       try {
         if ('reason' in result) throw result.reason;
-        if (result.items.length) {
-          if (appending) {
-            if (result.items.some((s) => s.kind === 'folder')) throw new Error('文件比较中只能追加文件');
-            comparison.appendVersions(result.items.flatMap((s) => (s.kind === 'file' ? [s.value] : [])));
-          } else {
-            set(placeSources(draft.current, result.items, target));
-          }
+        if (!result.candidates.length) return;
+        const slots = appending ? comparison.currentSources().map(asFile) : draft.current;
+        const items = await readImport(slots, target, result.candidates, message => {
+          if (reading && session.current === batch) setOcrProgress(message);
+        }, appending);
+        if (session.current !== batch) return;
+        if (appending) {
+          comparison.appendVersions(items.flatMap(s => s.kind === 'file' ? [s.value] : []));
+        } else {
+          if (comparison.view === 'folder') leaveFolder();
+          set(placeSources(draft.current, items, target));
         }
       } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        batch.failed = true;
-        if (!appending) setReadError(message);
-        else showToast(message);
+        if (session.current === batch) {
+          batch.awaitingDismissal = true;
+          onError(err instanceof Error ? err.message : String(err));
+        }
       } finally {
-        if (--batch.pending === 0) {
+        reading = false;
+        if (--batch.pending === 0 && session.current === batch) {
           setBusy(false);
           setOcrProgress(null);
-          if (!batch.failed && !appending) enterIfReady(draft.current);
+          if (!batch.awaitingDismissal && !appending) enterIfReady(draft.current);
         }
       }
     });
@@ -98,7 +104,7 @@ export function useVersionImport(
 
   function openFiles(target: Target = 'next') {
     targetRef.current = target;
-    if (inTauri) ingest(target, async (progress) => (await pickLocalFilesTauri(true, progress)).map(asFile));
+    if (inTauri) ingest(target, () => pickNativeCandidates(false));
     else if (fileInputRef.current) {
       fileInputRef.current.value = '';
       fileInputRef.current.click();
@@ -117,15 +123,11 @@ export function useVersionImport(
       fallback();
       return;
     }
-    ingest(target, async (progress) => {
-      if (inTauri) {
-        const { open } = await import('@tauri-apps/plugin-dialog');
-        const selected = await open({ directory: true, multiple: true });
-        return selected ? nativeSources(Array.isArray(selected) ? selected : [selected], progress) : [];
-      }
+    ingest(target, async () => {
+      if (inTauri) return pickNativeCandidates(true);
       try {
         const folder = await pickBrowserDirectory();
-        return folder ? [asFolder(folder)] : [];
+        return folder ? [{ kind: 'folder', read: async () => asFolder(await folder()) }] : [];
       } catch (e) {
         if (e instanceof DOMException && e.name === 'SecurityError') {
           fallback();
@@ -136,41 +138,20 @@ export function useVersionImport(
       }
     });
   }
-  function paste(text?: string, images?: File[]) {
+  function paste(text?: string, files?: File[]) {
     if (comparison.view === 'folder') return;
-    ingest('next', async () => {
-      let files = images ?? [];
-      if (text === undefined && !files.length) {
-        try {
-          if (navigator.clipboard.read) {
-            const items = await navigator.clipboard.read();
-            for (const item of items) {
-              const type = item.types.find((mime) => mime.startsWith('image/'));
-              if (type)
-                files = [
-                  ...files,
-                  new File([await item.getType(type)], '粘贴图片.' + type.split('/')[1], { type }),
-                ];
-              else if (!text && item.types.includes('text/plain'))
-                text = await (await item.getType('text/plain')).text();
-            }
-          } else text = await navigator.clipboard.readText();
-        } catch {
-          throw new Error('请按 ⌘V 粘贴文本或图片');
-        }
-      }
-      if (files.length) return Promise.all(files.map(async (f) => asFile(await readBrowserFile(f))));
-      if (!text?.trim()) throw new Error('剪贴板里没有文本或图片');
-      const i = comparison.view === 'compare' ? comparison.versions.length : draft.current[0] ? 1 : 0;
-      return [asFile(createPastedVersion(text, String.fromCharCode(65 + i)))];
-    });
+    ingest('next', () => clipboardCandidates(() => {
+      const free = draft.current.indexOf(null);
+      const index = comparison.view === 'compare' ? comparison.currentSources().length : free >= 0 ? free : draft.current.length;
+      return String.fromCharCode(65 + index);
+    }, text, files));
   }
   const onNativeDrop = useEffectEvent((paths: string[], position: { x: number; y: number }) => {
     const el = document.elementFromPoint(position.x / devicePixelRatio, position.y / devicePixelRatio);
-    if (comparison.view === 'folder' || document.querySelector('[aria-modal=true]')) return;
+    if (comparison.view === 'folder' || document.querySelector('[role="dialog"], [aria-modal="true"]')) return;
     const slot = el?.closest<HTMLElement>('[data-import-slot]')?.dataset.importSlot;
     const target = slot === 'a' || slot === 'b' ? slot : slot ? Number(slot) : 'next';
-    ingest(target, (progress) => nativeSources(paths, progress));
+    ingest(target, () => nativeCandidates(paths));
   });
   useEffect(() => {
     if (!inTauri) return;
@@ -187,15 +168,20 @@ export function useVersionImport(
   }, [inTauri]);
   return {
     stage,
+    dismissError() {
+      const batch = session.current;
+      if (!batch.awaitingDismissal) return;
+      batch.awaitingDismissal = false;
+      if (comparison.view === 'home' && !batch.pending) enterIfReady(draft.current);
+    },
     async reopen(entry: HistoryEntry) {
       if (busy || session.current.pending) return;
       const batch = session.current;
       restoring.current = batch;
       batch.pending++;
       setBusy(true);
-      setReadError('');
       try {
-        const items = await reopenRecent(entry, inTauri, paths => nativeSources(paths, message => {
+        const items = await reopenRecent(entry, inTauri, async paths => readImport([], 'next', await nativeCandidates(paths), message => {
           if (batch === session.current) setOcrProgress(message);
         }));
         if (batch !== session.current) return;
@@ -204,10 +190,13 @@ export function useVersionImport(
         if (ready.files) comparison.startCompareWith(ready.files, entry.view, entry.selection);
         else if (ready.folders) {
           const rows = await compareFolders(...ready.folders);
-          if (batch === session.current) onFolders(ready.folders,rows);
+          if (batch === session.current) {
+            onFolders(ready.folders, rows);
+            set([null, null]);
+          }
         }
       } catch (err) {
-        if (batch === session.current) setReadError(err instanceof Error ? err.message : String(err));
+        if (batch === session.current) onError(err instanceof Error ? err.message : String(err));
       } finally {
         if (restoring.current === batch) restoring.current = null;
         if (batch === session.current) { batch.pending--; setBusy(false); setOcrProgress(null); }
@@ -215,7 +204,7 @@ export function useVersionImport(
     },
     busy,
     ocrProgress,
-    error: readError || stagedComparison(stage).error,
+    error: stagedComparison(stage).error,
     fileInputRef,
     directoryRef,
     reset,
@@ -225,7 +214,6 @@ export function useVersionImport(
     clear(i: number) {
       const next = removeSource(draft.current, i);
       set(next);
-      setReadError('');
       enterIfReady(next);
     },
     swap() {
@@ -233,17 +221,13 @@ export function useVersionImport(
       set([b, a, ...extra]);
     },
     drop(target: Target, transfer: DataTransfer) {
-      if (!inTauri) ingest(target, (progress) => droppedSources(transfer, progress));
+      if (!inTauri) ingest(target, () => droppedCandidates(transfer));
     },
     fileInput(files: FileList | null) {
-      if (files?.length)
-        ingest(targetRef.current, (progress) =>
-          Promise.all(Array.from(files, async (f) => asFile(await readBrowserFile(f, progress)))),
-        );
+      if (files?.length) ingest(targetRef.current, () => Array.from(files, fileCandidate));
     },
     folderInput(files: FileList | null) {
-      const folder = files && folderFromFiles(files);
-      if (folder) ingest(targetRef.current, async () => [asFolder(folder)]);
+      if (files?.length) ingest(targetRef.current, () => directoryCandidates(files));
     },
   };
 }

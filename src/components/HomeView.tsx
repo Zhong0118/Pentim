@@ -171,7 +171,7 @@ export function HomeView({ imports, presets, sidebar, onPreset, history, desktop
             <dd>
               <kbd>⌘O</kbd>
             </dd>
-            <dt>粘贴文本或图片</dt>
+            <dt>粘贴文本或文件</dt>
             <dd>
               <kbd>⌘V</kbd>
             </dd>

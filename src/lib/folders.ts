@@ -6,10 +6,14 @@ interface Directory {
   kind: 'directory'; name: string;
   values(): AsyncIterable<Directory | { kind: 'file'; name: string; getFile(): Promise<File> }>;
 }
-export async function pickBrowserDirectory(): Promise<FolderSource | undefined> {
+export async function pickBrowserDirectory() {
   const pick = (window as Window & { showDirectoryPicker?: () => Promise<Directory> }).showDirectoryPicker;
   if (!pick) return;
   const root = await pick.call(window);
+  return () => readDirectory(root);
+}
+
+async function readDirectory(root: Directory): Promise<FolderSource> {
   const entries = new Map<string, File | null>();
   async function visit(dir: Directory, prefix: string) {
     for await (const item of dir.values()) {
@@ -22,8 +26,7 @@ export async function pickBrowserDirectory(): Promise<FolderSource | undefined> 
   return { name: root.name, entries };
 }
 
-export function folderFromFiles(files: FileList): FolderSource | undefined {
-  if (!files.length) return;
+export function folderFromFiles(files: File[]): FolderSource {
   const entries = new Map<string, File | null>();
   const name = files[0].webkitRelativePath.split('/')[0];
   for (const file of files) {
