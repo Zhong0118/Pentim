@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { createAiCache, cacheStorageKey, explanationKey, promptVersion } from '../src/lib/aiCache.ts';
+import { createAiCache, cacheStorageKey, explanationKey, excerptKey, promptVersion } from '../src/lib/aiCache.ts';
+import { addCachedNotes } from '../src/lib/reportNotes.ts';
 import { askModel } from '../src/lib/ai.ts';
 
 function store() {
@@ -82,6 +83,35 @@ test('持久化 LRU 在第 201 条时淘汰最久未使用项，命中会更新�
     note: '补取',
     cached: false,
   });
+});
+
+test('磁盘有旧快照且持续写满时，重开文稿和导出均复用会话解读', { timeout: 5000 }, async t => {
+  const disk = store();
+  const other = createAiCache(disk);
+  await other.resolve('old', async () => '旧解读');
+  const cache = createAiCache({ getItem: disk.getItem, setItem() { throw new DOMException('full', 'QuotaExceededError'); } });
+  const config = { provider: 'openai', baseUrl: 'https://relay.test', model: 'm', apiKey: '' };
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ choices: [{ message: { content: '本次解读' } }] }));
+  const key = await explanationKey('openai', 'm', promptVersion, '原', '新');
+  const excerpt = await excerptKey('原', '新');
+  const explain = () => cache.resolve(key, () => askModel(config, '合成摘录'), false, cache.generation(), excerpt);
+  await explain();
+  await other.resolve('parallel', async () => '另一窗口解读');
+  const reopened = await explain();
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.deepEqual(reopened, { note: '本次解读', cached: true });
+  const items = [{ before: '原', after: '新' }];
+  await addCachedNotes(items, cache.snapshot(), []);
+  assert.equal(items[0].note, '本次解读');
+  assert.deepEqual(new Set(cache.snapshot().entries.map(([id]) => id)), new Set(['old', 'parallel', key]));
+  await other.clear();
+  assert.deepEqual(cache.snapshot().entries, []);
+  await explain();
+  assert.equal(fetch.mock.callCount(), 2);
+  await assert.rejects(cache.clear(), /本次会话.*磁盘/);
+  assert.deepEqual(cache.snapshot().entries, []);
+  await other.resolve('later', async () => '另一窗口新增');
+  assert.deepEqual(cache.snapshot().entries, [], '写入恢复前旧代磁盘数据不能覆盖本窗口的清空');
 });
 
 test('Claude 中转保留路径和认证；仅固定系统提示带 ephemeral，连接探针不带文档', async (t) => {

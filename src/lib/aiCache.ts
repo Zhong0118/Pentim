@@ -1,6 +1,6 @@
 import type { AiProvider } from '../types/pentim';
 
-export const promptVersion = 'review-2';
+export const promptVersion = 'review-3';
 export const cacheStorageKey = 'pentim.ai.explanations.v1';
 const limit = 200;
 export interface Explanation {
@@ -26,46 +26,75 @@ async function digest(fields:string[]) {
 }
 
 export function createAiCache(storage?: Pick<Storage, 'getItem' | 'setItem'>) {
-  let memory: Snapshot = { generation: '', entries: [] };
+  let disk: Snapshot = { generation: '', entries: [] };
+  let diskRaw: string | null = null;
+  let memory = disk;
   const pending = new Map<string, Promise<Explanation>>();
+
+  function bounded(snapshot: Snapshot, entries: Snapshot['entries']): Snapshot {
+    entries = entries.slice(-limit);
+    const excerpts = Object.fromEntries(entries.flatMap(([key]) =>
+      typeof snapshot.excerpts?.[key] === 'string' ? [[key, snapshot.excerpts[key]]] : []));
+    return { generation: snapshot.generation, entries, excerpts };
+  }
   function read(): Snapshot {
-    if (storage)
-      try {
-        const raw = storage.getItem(cacheStorageKey);
-        if (raw) {
-          const data = JSON.parse(raw);
-          if (typeof data.generation === 'string' && Array.isArray(data.entries))
-            return {
-              generation: data.generation,
-              excerpts: data.excerpts,
-              entries: data.entries
-                .filter(
-                  (p: unknown) => Array.isArray(p) && p.length === 2 && p.every((v) => typeof v === 'string'),
-                )
-                .slice(-limit),
-            };
+    if (!storage) return memory;
+    try {
+      const raw = storage.getItem(cacheStorageKey);
+      if (raw === diskRaw) return memory;
+      const data = raw === null ? { generation: '', entries: [] } : JSON.parse(raw);
+      if (typeof data.generation !== 'string' || !Array.isArray(data.entries)) return memory;
+      const incoming = bounded(data, data.entries.filter(
+        (p: unknown) => Array.isArray(p) && p.length === 2 && p.every(v => typeof v === 'string'),
+      ));
+      if (raw === null || incoming.generation !== disk.generation || memory === disk) {
+        memory = incoming;
+      } else if (memory.generation === incoming.generation) {
+        // Another window wrote in the same generation. Overlay only our unpersisted results.
+        const previous = new Map(disk.entries);
+        const entries = new Map(incoming.entries);
+        const excerpts = { ...incoming.excerpts };
+        for (const [key, note] of memory.entries) {
+          if (note === previous.get(key) && memory.excerpts?.[key] === disk.excerpts?.[key]) continue;
+          entries.delete(key);
+          entries.set(key, note);
+          if (memory.excerpts?.[key]) excerpts[key] = memory.excerpts[key];
         }
-      } catch {
-        /* unavailable or damaged storage */
+        memory = bounded({ ...incoming, excerpts }, [...entries]);
       }
+      // A failed disk clear still invalidates the previous generation in this session.
+      disk = incoming;
+      diskRaw = raw;
+    } catch { /* Keep the session copy if storage is unavailable or damaged. */ }
     return memory;
   }
   function save(snapshot: Snapshot, clearing = false) {
-    if (snapshot.excerpts) snapshot.excerpts = Object.fromEntries(snapshot.entries.flatMap(([key]) =>
-      typeof snapshot.excerpts?.[key] === 'string' ? [[key,snapshot.excerpts[key]]] : []));
-    memory = snapshot;
-    try {
-      storage?.setItem(cacheStorageKey, JSON.stringify(snapshot));
-    } catch (error) {
-      if (clearing) throw new Error('无法清空本机存储，请检查存储权限后重试');
-      // Making room for the newest result must also work when the storage quota is smaller than 200 notes.
-      if (error instanceof DOMException && error.name === 'QuotaExceededError' && snapshot.entries.length > 1) {
-        save({ ...snapshot, entries: snapshot.entries.slice(Math.ceil(snapshot.entries.length / 2)) });
+    memory = bounded(snapshot, snapshot.entries);
+    if (!storage) return;
+    let candidate = memory;
+    for (;;) {
+      try {
+        const raw = JSON.stringify(candidate);
+        storage.setItem(cacheStorageKey, raw);
+        disk = candidate;
+        diskRaw = raw;
+        return;
+      } catch (error) {
+        if (clearing) throw new Error('已清空本次会话，磁盘缓存未能清空，请检查存储权限后重试');
+        if (!(error instanceof DOMException && error.name === 'QuotaExceededError') || candidate.entries.length <= 1) return;
+        candidate = bounded(candidate, candidate.entries.slice(Math.ceil(candidate.entries.length / 2)));
       }
     }
   }
   function locked<T>(name: string, fn: () => T | Promise<T>): Promise<T> {
-    return globalThis.navigator?.locks ? navigator.locks.request(name, fn) : Promise.resolve().then(fn);
+    return globalThis.navigator?.locks ? navigator.locks.request(name, async () => fn()) : Promise.resolve().then(fn);
+  }
+  function remember(snapshot: Snapshot, key: string, note: string, excerpt?: string) {
+    const entries = new Map(snapshot.entries);
+    entries.delete(key);
+    entries.set(key, note);
+    const excerpts = excerpt ? { ...snapshot.excerpts, [key]: excerpt } : snapshot.excerpts;
+    save({ ...snapshot, entries: [...entries], excerpts });
   }
   const generation = () => read().generation;
   function resolve(
@@ -82,13 +111,9 @@ export function createAiCache(storage?: Pick<Storage, 'getItem' | 'setItem'>) {
       const hit = await locked(cacheStorageKey, () => {
         const snapshot = read();
         if (snapshot.generation !== epoch) throw new Error('解读缓存已清空');
-        if (excerpt) snapshot.excerpts = {...snapshot.excerpts,[key]:excerpt};
-        const entries = new Map(snapshot.entries),
-          note = entries.get(key);
+        const note = snapshot.entries.find(([id]) => id === key)?.[1];
         if (refresh || note === undefined) return;
-        entries.delete(key);
-        entries.set(key, note);
-        save({ ...snapshot, entries: [...entries] });
+        remember(snapshot, key, note, excerpt);
         return note;
       });
       if (hit !== undefined) return { note: hit, cached: true };
@@ -96,11 +121,7 @@ export function createAiCache(storage?: Pick<Storage, 'getItem' | 'setItem'>) {
       await locked(cacheStorageKey, () => {
         const snapshot = read();
         if (snapshot.generation !== epoch) return;
-        if (excerpt) snapshot.excerpts = {...snapshot.excerpts,[key]:excerpt};
-        const entries = new Map(snapshot.entries);
-        entries.delete(key);
-        entries.set(key, note);
-        save({ ...snapshot, entries: [...entries].slice(-limit) });
+        remember(snapshot, key, note, excerpt);
       });
       return { note, cached: false };
     });
@@ -116,9 +137,10 @@ export function createAiCache(storage?: Pick<Storage, 'getItem' | 'setItem'>) {
     resolve,
     generation,
     clear() {
-      return locked(cacheStorageKey, () =>
-        save({ generation: Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'), entries: [] }, true),
-      );
+      return locked(cacheStorageKey, () => {
+        read();
+        save({ generation: Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'), entries: [] }, true);
+      });
     },
   };
 }

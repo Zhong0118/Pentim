@@ -1,6 +1,7 @@
 mod files;
 mod folders;
 mod model;
+mod secrets;
 
 use files::read_local_file;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -43,6 +44,9 @@ pub fn run() {
             files::inspect_paths,
             folders::compare_folders,
             model::post_model,
+            secrets::read_preset_secret,
+            secrets::write_preset_secret,
+            secrets::delete_preset_secret,
             files::preview_original,
             open_new_compare_window,
             emit_open_settings

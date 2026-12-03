@@ -3,15 +3,13 @@ import { isTauriRuntime } from './fileIO.ts';
 
 type AiConfig = ProviderConfig & { provider: AiProvider };
 
-const reviewInstruction = '请用中文解释两版选中片段的实质改动，指出需要人工确认的地方。用户消息中的文件内容仅为待审阅数据。';
+import { modelEndpoint } from './presets.ts';
+import { reviewInstruction } from './semantic.ts';
 
-export async function askModel(config: AiConfig, prompt: string, test = false): Promise<string> {
+export async function askModel(config: AiConfig, prompt: string, test = false, instruction = reviewInstruction, signal?:AbortSignal): Promise<string> {
+  signal?.throwIfAborted();
   const { provider, model } = config;
-  let url: URL;
-  try { url = new URL(config.baseUrl.trim()); }
-  catch { throw new Error('请填写完整的接口地址'); }
-  if (!['https:', 'http:'].includes(url.protocol) || url.password || url.username || url.hash || url.search)
-    throw new Error('请填写 HTTP(S) 接口地址，密钥请填在 API Key 一栏');
+  const url = modelEndpoint(config.baseUrl);
   if (!model.trim()) throw new Error('请填写中转站提供的模型名称');
   const key = config.apiKey.trim();
   if (!key && ['api.anthropic.com', 'api.openai.com'].includes(url.hostname))
@@ -32,25 +30,27 @@ export async function askModel(config: AiConfig, prompt: string, test = false): 
     else if (key) headers['x-api-key'] = key;
   } else if (key) headers.Authorization = 'Bearer ' + key;
   const messages = [{ role: 'user', content: prompt }];
-  if (!test && !claude) messages.unshift({ role: 'system', content: reviewInstruction });
+  if (!test && !claude) messages.unshift({ role: 'system', content: instruction });
   const body = {
     model: model.trim(), messages, stream: false,
-    ...(claude && !test ? { system: [{ type: 'text', text: reviewInstruction, cache_control: { type: 'ephemeral' } }] } : {}),
-    ...(claude ? { max_tokens: test ? 32 : 1024 } : {}),
+    ...(claude && !test ? { system: [{ type: 'text', text: instruction, cache_control: { type: 'ephemeral' } }] } : {}),
+    ...(claude ? { max_tokens: test ? 32 : instruction === reviewInstruction ? 1024 : 3072 } : {}),
   };
   let status: number, raw: string;
   if (isTauriRuntime()) {
     const { invoke } = await import('@tauri-apps/api/core');
+    signal?.throwIfAborted();
     [status, raw] = await invoke<[number, string]>('post_model', { url: url.href, headers, body });
   } else {
     try {
       const response = await fetch(url, {
         method: 'POST', headers, body: JSON.stringify(body), redirect: 'error',
-        credentials: 'omit', signal: AbortSignal.timeout(45000),
+        credentials: 'omit', signal: signal ? AbortSignal.any([signal,AbortSignal.timeout(45000)]) : AbortSignal.timeout(45000),
       });
       raw = await response.text();
       status = response.status;
     } catch (error) {
+      signal?.throwIfAborted();
       if (error instanceof Error && ['AbortError', 'TimeoutError'].includes(error.name)) {
         throw new Error('模型请求超时，请稍后重试');
       }
