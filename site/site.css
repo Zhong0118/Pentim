@@ -7,7 +7,7 @@ button, input { font: inherit; }
 button { color: inherit; cursor: pointer; }
 button, fieldset { margin: 0; padding: 0; border: 0; background: none; }
 h1, h2, h3, p, figure { margin: 0; }
-button:focus-visible, a:focus-visible, label:has(input:focus-visible) { outline: 3px solid var(--blue-ink); outline-offset: 4px; }
+button:focus-visible, a:focus-visible, summary:focus-visible, label:has(input:focus-visible) { outline: 3px solid var(--blue-ink); outline-offset: 4px; }
 [hidden] { display: none !important; }
 .wrap { width: min(1160px, 88%); margin-inline: auto; }
 .skip { position: absolute; left: 16px; top: -100px; padding: 10px; background: var(--surface); z-index: 5; }
@@ -33,7 +33,18 @@ button:focus-visible, a:focus-visible, label:has(input:focus-visible) { outline:
 .platform span { font: 12px var(--mono); padding: 3px 7px; border-radius: 4px; color: var(--text-3); background: var(--surface-sub); border: 1px solid var(--border); }
 h1 { font-size: clamp(53px,5.8vw,82px); line-height: 1.15; font-weight: 720; letter-spacing: -.065em; margin-block: 20px 22px; }
 .lead { max-width: 25em; font-size: clamp(16px,1.3vw,19px); line-height: 1.8; color: var(--text-2); }
-.primary { display: inline-flex; gap: 17px; align-items: center; margin-top: 27px; border-radius: 8px; background: var(--blue-btn); color: var(--on-blue); padding: 13px 20px; font-size: 15px; font-weight: 650; }
+.hero-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; margin-top:27px; }
+.primary { display: inline-flex; gap: 10px; align-items: center; border-radius: 8px; background: var(--blue-btn); color: var(--on-blue); padding: 13px 20px; font-size: 15px; font-weight: 650; }
+.demo-link { display:inline-flex; align-items:center; gap:6px; padding:10px 0; font-size:14px; font-weight:600; color:var(--blue-ink); }
+.demo-link svg { width:15px; height:15px; }
+.install-note { max-width:32em; margin-top:10px; font-size:13px; color:var(--text-2); }
+.install-note summary { display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px 10px; padding:5px 0; cursor:pointer; list-style:none; }
+.install-note summary::-webkit-details-marker { display:none; }
+.install-note summary span { display:inline-flex; align-items:center; color:var(--blue-ink); }
+.install-note summary svg { width:13px; height:13px; }
+.install-note[open] summary svg { transform:rotate(90deg); }
+.install-note p { margin-top:5px; line-height:1.65; }
+.install-note a, .demo-link:hover { color:var(--blue-ink); text-decoration:underline; text-underline-offset:3px; }
 .primary svg, .footer a svg { width: 16px; height: 16px; }
 .primary:hover { box-shadow: 0 0 0 4px var(--blue-tint); }
 .exhibit { position: relative; padding: 20px 21px 18px 4px; isolation: isolate; }
@@ -180,7 +191,8 @@ body:has(dialog[open]) { overflow:hidden; }
   h1 { font-size: clamp(47px,10vw,66px); line-height:1.12; margin:15px 0; }
   h1 br { display:none; }
   .lead { line-height:1.65; max-width:32em; }
-  .primary { margin-top:18px; padding:11px 15px; }
+  .hero-actions { margin-top:18px; }
+  .primary { padding:11px 15px; }
   .exhibit { width:min(100%,495px); margin:auto; padding:19px 21px 8px 0; }
   .stack { inset:19px 21px 8px 0; }
   .sheet-head, .sheet-controls { padding:11px 17px; }

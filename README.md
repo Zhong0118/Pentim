@@ -58,4 +58,4 @@ pnpm tauri build --bundles app,dmg
 
 桌面产物位于 `src-tauri/target/release/bundle/macos/` 和 `src-tauri/target/release/bundle/dmg/`，默认使用当前 Mac 的架构。PDF、OCR、Office 解析与重型比较视图按需加载。项目的视觉约定和阶段验收标准见 [DESIGN.md](./DESIGN.md) 与 [ROADMAP.md](./ROADMAP.md)。
 
-0.1.0 初版交付源码。macOS 构建的签名状态及首次打开时的手动确认步骤见[第四轮验收记录](./RELEASE_REVIEW.md#第四轮验收记录)。
+Pentim 0.1.0 的 Apple Silicon 安装包和 SHA-256 校验文件已在官网公开。此构建尚未做 Developer ID 签名和公证，首次打开方式见官网的「安装与校验」。[官网与 Mac 下载](https://www.moclab.top/pentim/) · [第四轮验收记录](./RELEASE_REVIEW.md#第四轮验收记录)
