@@ -8,13 +8,14 @@ interface ChangeItemProps {
   change: DiffChange;
   selected: boolean;
   mark?: ReviewMark;
+  semanticTag?:string;
   explanation?: React.ReactNode;
   onSelect: () => void;
   onToggleMark: (mark: ReviewMark) => void;
 }
 
 export function ChangeItem({
-  change: ch, selected: isSel, mark, explanation, onSelect, onToggleMark,
+  change: ch, selected: isSel, mark, explanation, semanticTag, onSelect, onToggleMark,
 }: ChangeItemProps) {
   const symStyle =
     ch.kind === 'a'
@@ -84,6 +85,7 @@ export function ChangeItem({
             <div data-side="added"><b>+</b><span>{ch.addedSnippet ?? ch.rightText}</span></div>
           )}
         </div>
+        {semanticTag && <span className="semantic-tag ml-[22px] mt-1">{semanticTag}</span>}
       </button>
 
       {isSel && (

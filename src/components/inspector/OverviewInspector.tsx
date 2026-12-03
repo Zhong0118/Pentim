@@ -1,18 +1,21 @@
+import { DisagreementSummary } from './DisagreementSummary';
+import type { Review } from '../../workspace/useReview';
 import type { DocumentVersion, OverviewResult, OverviewRow, ReviewMark } from '../../types/pentim';
 import { VersionTag, renderMarkdownLine, versionLetter } from '../BrandMarks';
 import { MarkButtons, ReviewProgress } from './ReviewControls';
 
 interface OverviewInspectorProps {
+  review:Review; jump:(key:string)=>void;
   versions: DocumentVersion[];
   overview: OverviewResult;
   selectedOverviewRow: OverviewRow | null;
   marks: Record<string, ReviewMark>;
   onToggleMark: (key: string, mark: ReviewMark) => void;
-  onJumpPairFromOverviewRow: (id: string, row: OverviewRow, insertText?: string) => void;
+  onJumpPairFromOverviewRow: (id: string, row: OverviewRow) => void;
 }
 
 export function OverviewInspector({
-  versions, overview, selectedOverviewRow, marks, onToggleMark, onJumpPairFromOverviewRow,
+  review,jump,versions, overview, selectedOverviewRow, marks, onToggleMark, onJumpPairFromOverviewRow,
 }: OverviewInspectorProps) {
   const changedRows = overview.rows.filter((r) => r.changed);
   const judgedCount = changedRows.filter((r) => Boolean(marks[r.key])).length;
@@ -45,6 +48,7 @@ export function OverviewInspector({
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3.5">
+        <DisagreementSummary key={JSON.stringify([review.aiScope,overview.baseId,overview.otherIds])} review={review} jump={jump} overview={overview} versions={versions}/>
         {row ? (
           <>
             <div>
@@ -91,13 +95,7 @@ export function OverviewInspector({
                         <button
                           key={vid}
                           type="button"
-                          onClick={() =>
-                            onJumpPairFromOverviewRow(
-                              vid,
-                              row,
-                              g.kind === 'a' ? g.text : undefined,
-                            )
-                          }
+                          onClick={() => onJumpPairFromOverviewRow(vid, row)}
                           className="inline-flex items-center gap-1 rounded-[4px] hover:underline"
                           style={{ color: 'var(--blue-ink)' }}
                         >
@@ -125,7 +123,7 @@ export function OverviewInspector({
                     >
                       {g.kind === 'm' && g.mergedSegs
                         ? renderMarkdownLine(g.text, g.mergedSegs)
-                        : g.text}
+                        : <span className="whitespace-pre-wrap">{g.text}</span>}
                     </div>
                   </div>
                 ))}

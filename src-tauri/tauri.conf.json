@@ -31,7 +31,9 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["app", "dmg"],
+    "category": "Productivity",
+    "shortDescription": "本地文件与多版本审阅工作台",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

@@ -40,7 +40,7 @@ export function App() {
   const imports = useVersionImport(inTauri, comparison, (pair, rows) => { setFolderRows(rows); setFolders(pair); comparison.showFolder(); },
     setImportError, () => { setFolders(null); comparison.goHome(); });
   const history = useHistory(comparison, folders);
-  const review = useReview(comparison, preferences.settings, showToast);
+  const review = useReview(comparison, preferences.settings, preferences.storageState === 'ready', preferences.activatePreset, showToast);
   const { view, versions, activeFamily, textMode } = comparison;
   const openSettings = () => preferences.setSettingsOpen(true);
 
@@ -102,7 +102,11 @@ export function App() {
         onCycleTheme={preferences.cycleTheme}
       />
 
-      {preferences.settingsOpen && <Suspense fallback={null}><SettingsDialog
+      {preferences.storageState === 'failed' && <div role="alert" className="migration-error">
+        本机模型配置读取失败，请检查存储权限后重试。
+        <button className="link-button" onClick={() => void preferences.reload()}>重试读取</button>
+      </div>}
+      {preferences.settingsOpen && preferences.storageState === 'ready' && <Suspense fallback={null}><SettingsDialog
         open={preferences.settingsOpen}
         onOpenChange={preferences.setSettingsOpen}
         settings={preferences.settings} clearCache={review.clearCache}

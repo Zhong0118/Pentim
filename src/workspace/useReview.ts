@@ -1,43 +1,21 @@
-import { cacheStorageKey, createAiCache, excerptKey, explanationKey, promptVersion } from '../lib/aiCache';
-import { compileReport } from '../lib/reviewReport';
+import { disagreementInput, formatDisagreement } from '../lib/disagreement';
+import { useState } from 'react';
+import type { Preferences } from '../lib/presets';
+import type { ReviewMark } from '../types/pentim';
 import type { ReportFormat } from '../lib/report';
-import { addCachedNotes } from '../lib/reportNotes';
-import { saveReport } from '../lib/saveReport';
-import { useEffect, useState } from 'react';
-import type { AppSettings, ReviewMark } from '../types/pentim';
-import { lookupSampleAiNote } from '../lib/sampleData';
-import { activeModel } from '../lib/preferences';
-import { askModel } from '../lib/ai';
+import { useReviewModel } from './useReviewModel';
 import type { Comparison } from './useComparison';
 
 export function useReview(
   comparison: Comparison,
-  settings: AppSettings,
+  settings: Preferences,
+  ready: boolean,
+  activatePreset: (id: string) => void,
   showToast: (message: string) => void,
 ) {
   const { leftVer, rightVer, pairDiff, activeChangeIdx, jumpToChange } = comparison;
   const [marks, setMarks] = useState<Record<string, ReviewMark>>({});
-  const [cache] = useState(() => {
-    try { return createAiCache(localStorage); } catch { return createAiCache(); }
-  });
-  const [generation, setGeneration] = useState(0);
-  useEffect(() => {
-    const changed = (e:StorageEvent) => {
-      if (e.key !== cacheStorageKey) return;
-      try {
-        if ((JSON.parse(e.newValue ?? '{}').generation ?? '') !== (JSON.parse(e.oldValue ?? '{}').generation ?? ''))
-          setGeneration(g=>g+1);
-      } catch { setGeneration(g=>g+1); }
-    };
-    window.addEventListener('storage',changed);
-    return ()=>window.removeEventListener('storage',changed);
-  }, []);
-  const model = activeModel(settings);
-  const aiScope = JSON.stringify([model.provider, model.model, model.baseUrl, generation]);
-  async function clearCache() {
-    try { await cache.clear(); setGeneration(g=>g+1); showToast('已清空解读缓存'); }
-    catch(error) { showToast(error instanceof Error ? error.message : String(error)); }
-  }
+  const model = useReviewModel(settings, ready, leftVer?.id ?? '', rightVer?.id ?? '', showToast);
 
   const handleToggleMark = (sig: string, mark: ReviewMark) => {
     setMarks((prev) => {
@@ -48,22 +26,25 @@ export function useReview(
     });
   };
 
-  async function explain(left:string,right:string,refresh=false) {
-    const prompt = '原文：\n'+left+'\n修订：\n'+right;
-    const sample = !model.apiKey && model.provider === 'claude' && model.baseUrl === 'https://api.anthropic.com'
-      ? lookupSampleAiNote(leftVer?.id ?? '', rightVer?.id ?? '', prompt) : null;
-    if (sample) return {note:'内置示例 · '+sample.reason+'\n'+sample.check,cached:false};
-    const epoch = cache.generation();
-    const key = await explanationKey(model.provider,model.model,promptVersion,left,right);
-    return cache.resolve(key,()=>askModel(model,prompt),refresh,epoch,await excerptKey(left,right));
-  }
-
-  async function exportReport(format:ReportFormat) {
+  async function exportReport(format: ReportFormat) {
     try {
-      const report = compileReport(comparison,marks);
-      await addCachedNotes(report.items,cache.snapshot(),settings.providers);
-      if (await saveReport(report,format)) showToast('已导出审阅报告');
-    } catch(error) { showToast('导出失败 · '+(error instanceof Error ? error.message : String(error))); }
+      const [{ compileReport }, { addCachedNotes }, { saveReport }] = await Promise.all([
+        import('../lib/reviewReport'),
+        import('../lib/reportNotes'),
+        import('../lib/saveReport'),
+      ]);
+      const report = compileReport(comparison, marks);
+      const snapshot = model.notes();
+      if (comparison.textMode === 'ov' && comparison.overview && snapshot.entries.length) {
+        const input = disagreementInput(comparison.overview, comparison.versions);
+        const note = new Map(snapshot.entries).get(await model.summaryKey(input.prompt));
+        if (note) report.disagreement = formatDisagreement(note, input.anchors);
+      }
+      await addCachedNotes(report.items, snapshot, settings.presets);
+      if (await saveReport(report, format)) showToast('已导出审阅报告');
+    } catch (error) {
+      showToast('导出失败 · ' + (error instanceof Error ? error.message : String(error)));
+    }
   }
 
   const handleCopySummary = async () => {
@@ -89,7 +70,17 @@ export function useReview(
     }
   };
 
-  return { exportReport, marks, aiScope, explain, clearCache, handleToggleMark, handleCopySummary, handleJumpNextUnjudged };
+  return {
+    presets: settings.presets,
+    activePreset: settings.activeId,
+    activatePreset,
+    ...model,
+    exportReport,
+    marks,
+    handleToggleMark,
+    handleCopySummary,
+    handleJumpNextUnjudged,
+  };
 }
 
 export type Review = ReturnType<typeof useReview>;

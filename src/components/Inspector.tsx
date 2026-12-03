@@ -26,7 +26,7 @@ function InspectorBody({ comparison, review }: InspectorProps) {
 
   if (comparison.textMode === 'ov' && comparison.overview) {
     return (
-      <OverviewInspector
+      <OverviewInspector review={review} jump={comparison.focusOverview}
         versions={comparison.versions}
         overview={comparison.overview}
         selectedOverviewRow={comparison.selectedOverviewRow}
@@ -38,7 +38,7 @@ function InspectorBody({ comparison, review }: InspectorProps) {
   }
 
   return (
-    <PairInspector
+    <PairInspector key={JSON.stringify([review.aiScope,comparison.leftVer?.id,comparison.rightVer?.id,comparison.tableText?.[0].id,comparison.options])}
       diff={comparison.pairDiff}
       filter={comparison.filter}
       onFilterChange={comparison.changeFilter}

@@ -1,4 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { BatchClassification } from './BatchClassification';
+import type { Explanation } from '../../lib/aiCache';
+import { parseSemantic } from '../../lib/semantic';
+import { useEffect, useRef, useState } from 'react';
 import type { Review } from '../../workspace/useReview';
 import { ExcerptExplanation } from './ExcerptExplanation';
 import type { FilterKind, PairDiffResult, ReviewMark } from '../../types/pentim';
@@ -21,6 +24,7 @@ export function PairInspector({
   diff, filter, onFilterChange, activeChangeIdx, onSelectChange, marks, onToggleMark,
   review, onJumpNextUnjudged,
 }: PairInspectorProps) {
+  const [notes,setNotes]=useState<Record<string,Explanation>>({});
   const changes = diff?.changes ?? [];
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -56,6 +60,7 @@ export function PairInspector({
 
         <ReviewProgress total={counts.all} okCount={okCount} doubtCount={doubtCount} />
 
+        <BatchClassification changes={changes} review={review} publish={updates=>setNotes(prev=>({...prev,...updates}))}/>
         <div className="mt-2 flex gap-3.5">
           {(
             [
@@ -97,7 +102,8 @@ export function PairInspector({
               change={change}
               selected={change.index === activeChangeIdx}
               mark={marks[change.sig]}
-              explanation={<ExcerptExplanation review={review} left={change.leftText} right={change.rightText}/>}
+              semanticTag={change.index !== activeChangeIdx && notes[change.sig] ? parseSemantic(notes[change.sig].note).tag : undefined}
+              explanation={<ExcerptExplanation value={notes[change.sig]} onResult={note=>setNotes(prev=>({...prev,[change.sig]:note}))} review={review} left={change.leftText} right={change.rightText}/>}
               onSelect={() => onSelectChange(change.index)}
               onToggleMark={mark => onToggleMark(change.sig, mark)}
             />

@@ -3,41 +3,38 @@ import { Dialog } from '@base-ui/react/dialog';
 import { Tabs } from '@base-ui/react/tabs';
 import { X } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { askModel } from '../lib/ai';
-import { activeModel, viewChoices, viewLabels } from '../lib/preferences';
-import type { AppSettings, DefaultViews, ProviderConfig } from '../types/pentim';
+import { ModelPresetPanel } from './ModelPresetPanel';
+import type { Preferences } from '../lib/presets';
+import { viewChoices, viewLabels } from '../lib/preferences';
+import type { DefaultViews } from '../types/pentim';
 import { ChoiceGroup } from './ChoiceGroup';
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  settings: AppSettings;
+  settings: Preferences;
   clearCache: () => Promise<void>;
-  onSave: (s: AppSettings) => void;
+  onSave: (s: Preferences, edits: Record<string, string>, previous: Preferences) => Promise<void>;
 }
 const familyLabels = { text: '文本', document: '文档', table: '表格', image: '图片' };
 
 export function SettingsDialog({ open, onOpenChange, settings, onSave, clearCache }: Props) {
   const [draft, setDraft] = useState(settings);
-  const [probe, setProbe] = useState('');
-  const request = useRef(0);
-  const config = draft.providers[draft.provider];
-  function update(value: AppSettings) {
-    request.current++;
-    setProbe('');
-    setDraft(value);
-  }
-  function edit(patch: Partial<ProviderConfig>) {
-    update({ ...draft, providers: { ...draft.providers, [draft.provider]: { ...config, ...patch } } });
-  }
-  async function testConnection() {
-    const id = ++request.current;
-    setProbe('正在测试…');
+  const initial = useRef(settings);
+  const [edits, setEdits] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false),
+    [error, setError] = useState('');
+  async function save() {
+    if (saving) return;
+    setSaving(true);
+    setError('');
     try {
-      await askModel(activeModel(draft), 'Reply with OK.', true);
-      if (id === request.current) setProbe('连接成功 · 模型已回复');
-    } catch (err) {
-      if (id === request.current) setProbe(err instanceof Error ? err.message : String(err));
+      await onSave(draft, edits, initial.current);
+      onOpenChange(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
     }
   }
   function defaultChoice(k: keyof DefaultViews) {
@@ -55,7 +52,12 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave, clearCach
     );
   }
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (!saving) onOpenChange(next);
+      }}
+    >
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-40 bg-[var(--scrim)]" />
         <Dialog.Popup className="settings-dialog">
@@ -72,59 +74,19 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave, clearCach
               <Tabs.Tab value="appearance">外观</Tabs.Tab>
             </Tabs.List>
             <Tabs.Panel value="ai" className="settings-panel">
-              <ChoiceGroup
-                label="模型提供方"
-                value={draft.provider}
-                values={['claude', 'openai', 'ollama']}
-                names={{ claude: 'Claude', openai: 'OpenAI / 中转', ollama: '本地 Ollama' }}
-                select={(provider) => update({ ...draft, provider })}
+              <ModelPresetPanel
+                draft={draft}
+                saved={settings}
+                update={setDraft}
+                edits={edits}
+                setKey={(id, key) => setEdits(prev => {
+                  const next = { ...prev };
+                  if (key === undefined) delete next[id];
+                  else next[id] = key;
+                  return next;
+                })}
+                clearCache={clearCache}
               />
-              <label>
-                接口地址（Base URL）
-                <input
-                  value={config.baseUrl}
-                  placeholder="https://…"
-                  onChange={(e) => edit({ baseUrl: e.target.value })}
-                />
-              </label>
-              <label>
-                模型名称
-                <input
-                  value={config.model}
-                  placeholder="输入服务商提供的模型名"
-                  onChange={(e) => edit({ model: e.target.value })}
-                />
-              </label>
-              <label>
-                API Key（仅存本机）
-                <input
-                  type="password"
-                  autoComplete="off"
-                  value={config.apiKey}
-                  placeholder="输入密钥"
-                  onChange={(e) => edit({ apiKey: e.target.value })}
-                />
-              </label>
-              {draft.provider === 'claude' && (
-                <div className="setting-row">
-                  <strong>认证方式</strong>
-                  <ChoiceGroup
-                    label="Claude 认证方式"
-                    value={config.auth ?? 'x-api-key'}
-                    values={['x-api-key', 'bearer']}
-                    names={{ 'x-api-key': 'x-api-key', bearer: 'Bearer' }}
-                    select={(auth) => edit({ auth })}
-                  />
-                </div>
-              )}
-              <div className="flex items-center gap-3">
-                <Button className="control-button" disabled={probe === '正在测试…'} onClick={testConnection}>
-                  测试连接
-                </Button>
-                <span role="status">{probe}</span>
-              </div>
-              <p>测试仅发送探测消息。点击解读时发送选中的改动。</p>
-              <Button className="control-button justify-self-start" onClick={()=>void clearCache()}>清空解读缓存</Button>
             </Tabs.Panel>
             <Tabs.Panel value="views" className="settings-panel">
               {(Object.keys(familyLabels) as (keyof DefaultViews)[]).map(defaultChoice)}
@@ -140,15 +102,14 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave, clearCach
               />
             </Tabs.Panel>
           </Tabs.Root>
+          {error && (
+            <p role="alert" className="preset-error">
+              {error}
+            </p>
+          )}
           <footer>
             <Dialog.Close className="control-button">取消</Dialog.Close>
-            <Button
-              className="action-primary"
-              onClick={() => {
-                onSave(draft);
-                onOpenChange(false);
-              }}
-            >
+            <Button className="action-primary" disabled={saving} onClick={() => void save()}>
               保存设置
             </Button>
           </footer>

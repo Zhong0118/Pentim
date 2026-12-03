@@ -1,21 +1,26 @@
-import { RedlineView } from './RedlineView';
 import { ComparisonTools, FindBar } from './ComparisonTools';
 import { useDiffSearch } from '../workspace/useDiffSearch';
 import { isPagedFormat } from '../lib/format';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import type { ImageStats } from '../types/pentim';
 import type { Comparison } from '../workspace/useComparison';
 import type { Review } from '../workspace/useReview';
-import { OriginalPair } from './original/OriginalPair';
-import { ImageDiffView } from './ImageDiffView';
 import { Inspector } from './Inspector';
 import { OverviewView } from './OverviewView';
 import { PagedSheetText } from './PagedSheetText';
-import { WorkbookDiffView } from './WorkbookDiffView';
-import { PageDiffView } from './PageDiffView';
 import { SplitDiffView } from './SplitDiffView';
 import { UnifiedDiffView } from './UnifiedDiffView';
 import { VersionBar } from './VersionBar';
+
+const OriginalPair = lazy(() => import('./original/OriginalPair').then(m => ({ default: m.OriginalPair })));
+
+const RedlineView = lazy(() => import('./RedlineView').then(m => ({ default: m.RedlineView })));
+
+const WorkbookDiffView = lazy(() => import('./WorkbookDiffView').then(m => ({ default: m.WorkbookDiffView })));
+
+const PageDiffView = lazy(() => import('./PageDiffView').then(m => ({ default: m.PageDiffView })));
+
+const ImageDiffView = lazy(() => import('./ImageDiffView').then(m => ({ default: m.ImageDiffView })));
 
 interface WorkspaceProps {
   comparison: Comparison;
@@ -76,6 +81,7 @@ export function ComparisonWorkspace({ comparison, review, inspectorOpen }: Works
         <div className="comparison-body">
           {find.open && <FindBar find={find} />}
           <div ref={find.root} tabIndex={-1} className="comparison-results">
+            <Suspense fallback={<p role="status" className="p-4">正在载入视图…</p>}>
             {redline ? (
               <RedlineView comparison={comparison} />
             ) : activeFamily === 'image' && leftVer && rightVer ? (
@@ -128,7 +134,7 @@ export function ComparisonWorkspace({ comparison, review, inspectorOpen }: Works
                 onSelect={jumpToChange}
               />
             ) : textMode === 'ov' && overview ? (
-              <OverviewView
+              <OverviewView focus={comparison.overviewFocus}
                 versions={versions}
                 overview={overview}
                 onlyChanged={onlyChanged}
@@ -165,6 +171,7 @@ export function ComparisonWorkspace({ comparison, review, inspectorOpen }: Works
                 onSelectChange={(idx) => jumpToChange(idx, false)}
               />
             ) : null}
+            </Suspense>
           </div>
           {tools && activeFamily !== 'table' && (redline || !isPagedFormat(activeFamily)) && (
             <div className="bottom-navigation justify-end">{tools}</div>
