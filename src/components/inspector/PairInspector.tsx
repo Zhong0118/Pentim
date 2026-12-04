@@ -13,6 +13,7 @@ interface PairInspectorProps {
   filter: FilterKind;
   onFilterChange: (f: FilterKind) => void;
   activeChangeIdx: number;
+  reveal: number;
   onSelectChange: (idx: number) => void;
   marks: Record<string, ReviewMark>;
   onToggleMark: (sig: string, mark: ReviewMark) => void;
@@ -21,7 +22,7 @@ interface PairInspectorProps {
 }
 
 export function PairInspector({
-  diff, filter, onFilterChange, activeChangeIdx, onSelectChange, marks, onToggleMark,
+  diff, filter, onFilterChange, activeChangeIdx, reveal, onSelectChange, marks, onToggleMark,
   review, onJumpNextUnjudged,
 }: PairInspectorProps) {
   const [notes,setNotes]=useState<Record<string,Explanation>>({});
@@ -29,7 +30,7 @@ export function PairInspector({
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     list.current?.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest' });
-  }, [activeChangeIdx, diff]);
+  }, [activeChangeIdx, diff, reveal]);
   const counts = { all: changes.length, m: 0, a: 0, d: 0 };
   for (const c of changes) counts[c.kind]++;
 

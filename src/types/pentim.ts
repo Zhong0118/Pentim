@@ -11,9 +11,11 @@ export interface PageBody extends BodyStructure {
   /** Persistent identity, when supplied by the file format. */
   id?: number;
   creationId?: string;
+  /** Embedded pictures in drawing order, stable across slide and media renumbering. */
+  imageKey?: string;
   lines: string[];
   ocr?: 'recognized' | 'empty' | 'failed';
-  /** First scanned body line on mixed PDFs, for page navigation and pairing. */
+  /** Distinctive slide title or first scanned body line on mixed PDFs. */
   bodyTitle?: string;
 }
 

@@ -2,9 +2,9 @@ import { Button } from '@base-ui/react/button';
 import { Dialog } from '@base-ui/react/dialog';
 import { Tabs } from '@base-ui/react/tabs';
 import { X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ModelPresetPanel } from './ModelPresetPanel';
-import type { Preferences } from '../lib/presets';
+import { selectedPreset, type Preferences } from '../lib/presets';
 import { viewChoices, viewLabels } from '../lib/preferences';
 import type { DefaultViews } from '../types/pentim';
 import { ChoiceGroup } from './ChoiceGroup';
@@ -24,11 +24,19 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave, clearCach
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false),
     [error, setError] = useState('');
+  useEffect(() => {
+    if (settings !== initial.current && draft === initial.current && !Object.keys(edits).length) {
+      initial.current = settings;
+      setDraft(settings);
+    }
+  }, [settings, draft, edits]);
   async function save() {
     if (saving) return;
     setSaving(true);
     setError('');
     try {
+      const active = selectedPreset(draft);
+      if (!active.baseUrl.trim() || !active.model.trim()) throw new Error('请填写当前连接的接口地址和模型名称');
       await onSave(draft, edits, initial.current);
       onOpenChange(false);
     } catch (e) {

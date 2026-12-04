@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { matchingExtensions } from '../lib/format';
 import { clipboardCandidates } from '../lib/clipboardImport';
 import { compareFolders, type FolderRow, pickBrowserDirectory } from '../lib/folders';
 import {
@@ -41,9 +42,9 @@ export function useVersionImport(
     draft.current = next;
     setStage(next);
   }
-  function reset() {
+  function reset(next: Stage = [null, null]) {
     session.current = { queue: Promise.resolve(), pending: 0, awaitingDismissal: false };
-    set([null, null]);
+    set(next);
     setBusy(false);
     setOcrProgress(null);
   }
@@ -104,8 +105,13 @@ export function useVersionImport(
 
   function openFiles(target: Target = 'next') {
     targetRef.current = target;
-    if (inTauri) ingest(target, () => pickNativeCandidates(false));
+    const slots = comparison.view === 'compare' ? comparison.currentSources().map(asFile) : draft.current;
+    const replacing = target === 'a' ? 0 : target === 'b' ? 1 : target;
+    const other = slots.find((slot, index) => index !== replacing && slot?.kind === 'file');
+    const peer = other?.kind === 'file' ? other.value : undefined;
+    if (inTauri) ingest(target, () => pickNativeCandidates(false, peer));
     else if (fileInputRef.current) {
+      fileInputRef.current.accept = peer ? matchingExtensions(peer).map(ext => '.' + ext).join(',') : '';
       fileInputRef.current.value = '';
       fileInputRef.current.click();
     }
@@ -168,6 +174,7 @@ export function useVersionImport(
   }, [inTauri]);
   return {
     stage,
+    resume: () => enterIfReady(draft.current),
     dismissError() {
       const batch = session.current;
       if (!batch.awaitingDismissal) return;

@@ -1,7 +1,7 @@
 import type { DocumentVersion } from '../types/pentim';
 import { folderFromFiles, type FolderSource } from './folders.ts';
 import { readBrowserFile, readTauriPath } from './fileIO.ts';
-import { checkCompatibility } from './format.ts';
+import { checkCompatibility, fileIdentity, matchingExtensions, unsupportedFile } from './format.ts';
 
 export type Source = { kind: 'file'; value: DocumentVersion } | { kind: 'folder'; value: FolderSource };
 export type Target = 'next' | 'a' | 'b' | number;
@@ -48,14 +48,29 @@ export function stagedComparison(stage: Stage) {
 type Progress = (message: string | null) => void;
 export interface ImportCandidate {
   kind: Source['kind'];
+  file?: ReturnType<typeof fileIdentity>;
   read: (progress: Progress) => Promise<Source>;
 }
 
 export async function readImport(stage: Stage, target: Target, incoming: ImportCandidate[], progress: Progress, appendOnly = false) {
-  const slots = placeSources(stage.map(s => s?.kind ?? null), incoming.map(s => s.kind), target);
-  if (slots.filter(kind => kind === 'folder').length > 2) throw new Error('文件夹按两份比较，请替换现有文件夹');
-  if (appendOnly && incoming.some(s => s.kind === 'folder')) throw new Error('文件比较中只能追加文件');
-  return Promise.all(incoming.map(item => item.read(progress)));
+  const existing = stage.map(s => s && ({ kind: s.kind, file: s.kind === 'file' ? s.value : undefined }));
+  const slots = placeSources(existing, incoming.map(({ kind, file }) => ({ kind, file })), target);
+  const folders = slots.filter(s => s?.kind === 'folder').length;
+  if (folders > 2) throw new Error('文件夹按两份比较，请替换现有文件夹');
+  if (appendOnly && folders) throw new Error('文件比较中只能追加文件');
+  if (folders && slots.some(s => s?.kind === 'file')) throw new Error('文件和文件夹无法互比，请替换为同一类型');
+  for (const item of incoming) {
+    const reason = item.file && unsupportedFile(item.file.name);
+    if (reason) throw new Error(reason);
+  }
+  const known = slots.flatMap(s => s?.file ? [s.file] : []);
+  const mismatch = checkCompatibility(known);
+  if (mismatch) throw new Error(mismatch);
+  const read = await Promise.all(incoming.map(item => item.read(progress)));
+  // Clipboard text and files with misleading extensions acquire their final type during reading.
+  const actual = stagedComparison(placeSources(stage, read, target));
+  if (actual.error) throw new Error(actual.error);
+  return read;
 }
 
 export async function nativeCandidates(paths: string[]): Promise<ImportCandidate[]> {
@@ -65,17 +80,19 @@ export async function nativeCandidates(paths: string[]): Promise<ImportCandidate
   const kinds = await invoke<('file' | 'directory')[]>('inspect_paths', { paths });
   return paths.map((path, i) => kinds[i] === 'directory'
     ? { kind: 'folder', read: async () => asFolder({ name: path.split('/').pop() || path, path }) }
-    : { kind: 'file', read: async progress => asFile(await readTauriPath(path, progress)) });
+    : { kind: 'file', file: fileIdentity(path.split('/').pop() || path), read: async progress => asFile(await readTauriPath(path, progress)) });
 }
 
-export async function pickNativeCandidates(directory: boolean) {
+export async function pickNativeCandidates(directory: boolean, peer?: DocumentVersion) {
   const { open } = await import('@tauri-apps/plugin-dialog');
-  const selected = await open({ multiple: true, directory });
+  const extensions = peer && matchingExtensions(peer);
+  const filters = peer && extensions?.length ? [{ name: peer.formatLabel, extensions }] : undefined;
+  const selected = await open({ multiple: true, directory, filters });
   return nativeCandidates(selected ? [selected].flat() : []);
 }
 
 export function fileCandidate(file: File): ImportCandidate {
-  return { kind: 'file', read: async progress => asFile(await readBrowserFile(file, progress)) };
+  return { kind: 'file', file: fileIdentity(file.name, file.type), read: async progress => asFile(await readBrowserFile(file, progress)) };
 }
 
 // webkitdirectory provides files with relative paths, possibly from multiple roots.
@@ -118,7 +135,7 @@ export function droppedCandidates(transfer: DataTransfer): ImportCandidate[] {
   if (!items.length) return Array.from(transfer.files, fileCandidate);
   return items.map(item => {
     const entry = item.webkitGetAsEntry?.();
-    if (entry) return { kind: entry.isDirectory ? 'folder' : 'file', read: progress => readEntry(entry, progress) };
+    if (entry) return { kind: entry.isDirectory ? 'folder' : 'file', file: entry.isFile ? fileIdentity(entry.name) : undefined, read: progress => readEntry(entry, progress) };
     const file = item.getAsFile();
     if (!file) throw new Error('无法读取拖入项目，请使用打开文件或打开文件夹');
     return fileCandidate(file);

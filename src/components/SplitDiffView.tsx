@@ -9,6 +9,7 @@ interface SplitDiffViewProps {
   markdownHeadings?: boolean;
   sync?: boolean;
   onlyChanges?: boolean;
+  singleSide?: 'a' | 'b';
   prefix?: string;
   diff: PairDiffResult;
   activeChangeIdx: number;
@@ -25,6 +26,7 @@ export function SplitDiffView({
   markdownHeadings = true,
   sync = true,
   onlyChanges = false,
+  singleSide,
   prefix = '',
   onSelectChange,
 }: SplitDiffViewProps) {
@@ -33,7 +35,7 @@ export function SplitDiffView({
     for (const pane of scroller.current?.querySelectorAll('[data-pane]') ?? []) {
       pane.querySelector(`[data-change-first="${activeChangeIdx}"]`)?.scrollIntoView({ block: 'nearest' });
     }
-  }, [activeChangeIdx, flashNonce, left.id, right.id, sync, onlyChanges]);
+  }, [activeChangeIdx, flashNonce, left.id, right.id, sync, onlyChanges, singleSide]);
 
   function cell(row: DiffRow, side: 'a' | 'b') {
     const original = side === 'a';
@@ -111,8 +113,8 @@ export function SplitDiffView({
     );
   }
   return (
-    <div ref={scroller} className={'grid min-h-0 flex-1 ' + (sync ? 'grid-cols-1' : 'grid-cols-2')}>
-      {sync ? (
+    <div ref={scroller} className={'grid min-h-0 flex-1 ' + (sync || singleSide ? 'grid-cols-1' : 'grid-cols-2')}>
+      {singleSide ? pane(singleSide) : sync ? (
         pane('both')
       ) : (
         <>

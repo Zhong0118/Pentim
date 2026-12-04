@@ -17,7 +17,7 @@ test('原生导入先检查槽位：一次六份、四加二均零读取，满�
     throw Error(cmd);
   });
   try {
-    const stage = Array.from({ length: 5 }, (_, i) => asFile({ name: String(i) }));
+    const stage = Array.from({ length: 5 }, (_, i) => asFile({ name: String(i), family: 'text', formatLabel: '纯文本' }));
     const read = async (slots, n, target) => readImport(slots, target,
       await nativeCandidates(Array.from({ length: n }, (_, i) => '/v' + i)), () => {});
     await assert.rejects(read([null, null], 6, 'b'), /最多.*5/);
@@ -59,7 +59,7 @@ test('粘贴按钮先统计剪贴板中的文件，超额时不请求图片数�
 
 test('单字节二进制与含 NUL 的文件都报告文件名和原因，无扩展名 Unicode 正文仍可比', async () => {
   for (const data of [[0xff], [0xfe], [65, 0, 66], [65, 0x1f, 66]])
-    await assert.rejects(readBrowserFile(new File([Uint8Array.from(data)], '合同.bin')), /合同\.bin.*正文/);
+    await assert.rejects(readBrowserFile(new File([Uint8Array.from(data)], '合同.txt')), /合同\.txt.*正文/);
   for (const ext of ['csv', 'tsv'])
     await assert.rejects(readBrowserFile(new File([Uint8Array.of(0xff)], '合同.' + ext)), /合同\.(csv|tsv).*正文/);
   for (const contents of ['甲\r\n乙', Uint8Array.of(0xff, 0xfe, 0x32, 0x75, 10, 0, 0x59, 0x4e)])

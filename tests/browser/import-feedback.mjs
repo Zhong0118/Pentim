@@ -20,6 +20,8 @@ async function openHome(t) {
 
 test('首页连续放入五份有效稿件，第六份零读取，关闭超额弹窗后比较前五份', async t => {
   const page = await openHome(t);
+  await page.getByRole('button', { name:'显示或隐藏信息边栏' }).click();
+  assert.match(await page.locator('.import-guide').innerText(), /2–5.*导入顺序/);
   const names = ['A.md', 'B.md', 'C.md', 'D.md', 'E.md'];
   await page.evaluate(names => {
     window.fileReads = [];
@@ -45,6 +47,17 @@ test('首页连续放入五份有效稿件，第六份零读取，关闭超额�
   const menu = page.getByRole('menuitem');
   await menu.first().waitFor();
   assert.deepEqual(await menu.locator('.file-label').evaluateAll(labels => labels.map(el => el.getAttribute('aria-label'))), names);
+  await page.keyboard.press('Escape');
+  const c = page.locator('button[title*="并排对照"]').filter({ has: page.getByLabel('C.md', {exact:true}) });
+  await c.click();
+  const leftA = page.getByRole('button', {name:'左侧版本：A.md，点击更换', exact:true});
+  const rightC = page.getByRole('button', {name:'右侧版本：C.md，点击更换', exact:true});
+  await leftA.waitFor();
+  await rightC.waitFor();
+  await page.getByRole('button', {name:'返回', exact:true}).click();
+  await page.getByRole('button', {name:'继续比较'}).click();
+  await leftA.waitFor();
+  await rightC.waitFor();
 });
 
 test('导入失败后保留槽位、当前比较与目录位置，连续粘贴按顺序校验容量', async t => {
@@ -91,7 +104,9 @@ test('导入失败后保留槽位、当前比较与目录位置，连续粘贴�
   assert.deepEqual(await page.evaluate(() => window.startedReads), ['第五份']);
   await version('第五份').first().waitFor();
 
-  await button('新比较').click();
+  await button('返回').click();
+  await page.getByRole('button', { name: '继续比较', exact: true }).waitFor();
+  await button('清空选择').click();
   // Synthetic directory handles exercise the real picker, comparison, pagination and drill-in.
   await page.evaluate(() => {
     let side = 0;
@@ -120,5 +135,8 @@ test('导入失败后保留槽位、当前比较与目录位置，连续粘贴�
   assert.equal(await position(), saved);
   assert.match(await page.locator('.result-pager').innerText(), /2\s*\/\s*2/);
   await row('143稿').click();
-  await button('返回文件夹').waitFor();
+  await button('返回文件夹').click();
+  assert.equal(await position(), saved);
+  await button('返回').click();
+  await page.locator('[data-import-slot=a] [aria-label=目录0]').waitFor();
 });

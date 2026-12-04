@@ -65,7 +65,7 @@ test('三份 Word 可共用总览，重复改动与不同基准各自保留审�
   assert.deepEqual(rows.map(r => r.groups[0].versionIds), [[b.id, c.id], [b.id, c.id]]);
   const reverseRows = computeOverview(versions, b.id).rows.filter(r => r.changed);
   assert.ok(reverseRows.every(r => !rows.some(original => original.key === r.key)));
-  assert.equal(checkCompatibility([a, { ...b, family: 'text' }]), null);
+  assert.match(checkCompatibility([a, { name: '方案.txt', family: 'text', formatLabel: '纯文本' }]), /同类/);
 });
 
 test('损坏的 DOCX 和旧版 DOC 给出可操作的错误', async () => {

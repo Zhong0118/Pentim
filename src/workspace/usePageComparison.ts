@@ -23,9 +23,12 @@ export function usePageComparison(left?: DocumentVersion, right?: DocumentVersio
     return comparePages(normalized(original), normalized(revised), left.family).map((pair, index) => {
       const before = pair.left === null ? undefined : original[pair.left];
       const after = pair.right === null ? undefined : revised[pair.right];
+      const picturesOnly = (before?.imageKey || after?.imageKey) && !before?.lines.length && !after?.lines.length;
+      const changeLabel = pair.kind === 'modified' && before?.imageKey !== after?.imageKey ? '页面修改'
+        : pair.kind === 'same' && picturesOnly ? '图片相同' : statusLabels[pair.kind];
       const status = pair.moved
-        ? pair.kind === 'same' ? '调序' : '调序 · ' + statusLabels[pair.kind]
-        : statusLabels[pair.kind];
+        ? pair.kind === 'same' ? '调序' : '调序 · ' + changeLabel
+        : changeLabel;
       const missingText = left.family === 'pdf' && (hasMissingPdfText(before) || hasMissingPdfText(after));
       return {
         key: JSON.stringify([left.family === 'pdf' ? 'pdf' : 'slide', left.id, right.id, pair.left, pair.right]),
@@ -33,7 +36,7 @@ export function usePageComparison(left?: DocumentVersion, right?: DocumentVersio
         changed: pair.moved || (pair.kind !== 'same' && pair.kind !== 'unreadable'),
         location: `${pageNumber(pair.left)} → ${pageNumber(pair.right)}`,
         title: after?.bodyTitle || before?.bodyTitle || after?.lines.find(line => line.trim())?.trim()
-          || before?.lines.find(line => line.trim())?.trim() || (missingText ? '无可提取文字' : '无正文'),
+          || before?.lines.find(line => line.trim())?.trim() || (picturesOnly ? '图片页' : missingText ? '无可提取文字' : '无正文'),
       };
     });
   }, [left, right, options]);

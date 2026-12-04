@@ -6,7 +6,7 @@ import { middleEllipsis } from '../src/lib/middleEllipsis.ts';
 import { activeModel, defaultView, readSettings } from '../src/lib/preferences.ts';
 import { askModel } from '../src/lib/ai.ts';
 
-const file = (id, family = 'text') => asFile({ id, family, formatLabel: family });
+const file = (id, family = 'text') => asFile({ id, name: id, family, formatLabel: family });
 const folder = (name) => asFolder({ name, entries: new Map() });
 
 test('A and B become ready only when both are compatible, including explicit replacement', () => {
@@ -31,7 +31,7 @@ test('removing an incompatible item makes the remaining pair ready in import ord
   assert.deepEqual(removeSource([a, b], 0), [null, b]);
 });
 
-test('batch keeps gesture order, rejects overflow and accepts mixed document bodies', () => {
+test('batch keeps gesture order, rejects overflow and mixed document types', () => {
   const list = ['a', 'b', 'c', 'd', 'e'].map((id) => file(id));
   assert.deepEqual(
     stagedComparison(placeSources([null, null], list, 'next')).files,
@@ -40,7 +40,7 @@ test('batch keeps gesture order, rejects overflow and accepts mixed document bod
   assert.deepEqual(placeSources([list[0], null], list.slice(1), 'b'), list);
   assert.throws(() => placeSources(list, [file('f')], 'next'), /最多/);
   assert.throws(() => placeSources([], [...list, file('f')], 'next'), /最多/);
-  assert.equal(stagedComparison([file('w', 'word'), file('md')]).files.length, 2);
+  assert.match(stagedComparison([file('w', 'word'), file('md')]).error, /同类/);
 });
 
 test('measured middle ellipsis preserves complete graphemes, version suffix and extension', () => {

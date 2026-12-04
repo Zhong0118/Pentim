@@ -96,7 +96,7 @@ test('按 PDF 文件头识别，中文字体和同一行的多个文字片段组
   assert.deepEqual(progress, ['正在识别「原稿」第 3 / 3 页', null]);
   assert.match(v.pages[2].lines.join(' '), /FOR REVIEW/i);
   assert.equal(checkCompatibility([v, await fixture('revised.pdf')]), null);
-  assert.equal(checkCompatibility([v, await fixture('base.pptx')]), null);
+  assert.match(checkCompatibility([v, await fixture('base.pptx')]), /同类/);
 });
 
 test('真实 PDF 插页、原生改字与扫描页改字分别标注，反向比较显示删页', async () => {

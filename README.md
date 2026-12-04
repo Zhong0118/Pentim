@@ -13,9 +13,9 @@ Pentim 是面向 macOS 的本地文件比较与审阅工作台。放入两份文
 | 图片 | 并排、卷帘、像素差异与变化占比 |
 | 文件夹 | 按相对路径递归比较文件内容，从目录清单进入文件对照 |
 
-Word 与 PowerPoint 支持 `.docx`、`.pptx`，旧格式需先另存。Excel 支持 `.xlsx` 与 `.xls`。可提取正文的跨格式组合会自动进入纯文本视角。扫描 PDF 随应用提供中英文识别资源，支持整页扫描、混合页与正文小图。
+Word 与 PowerPoint 支持 `.docx`、`.pptx`，旧格式需先另存。Excel 支持 `.xlsx` 与 `.xls`。当前工作区只接受同类文件。Word、PDF、PPT 各自成组，Excel 和 CSV/TSV 可以互比；Markdown、JSON 和各语言代码分别与同类文本比较。扫描 PDF 随应用提供中英文识别资源，支持整页扫描、混合页与正文小图。
 
-右栏可逐处标记「认可」或「存疑」。支持复制摘要，以及导出含定位、删增、人工结论和已缓存 AI 解读的 Markdown 或独立 HTML 报告。首页保留最近 20 组比较；桌面可从原路径重开，浏览器会提示重新选择文件。
+点 Word 原件中的改动，右栏会翻到对应条目。点右栏条目可以回到原文，滚动阅读会保留右栏选中项。右栏可逐处标记「认可」或「存疑」。支持复制摘要，以及导出含定位、删增、人工结论和已缓存 AI 解读的 Markdown 或独立 HTML 报告。首页保留最近 20 组比较；桌面可从原路径重开，浏览器会提示重新选择文件。
 
 ## AI、缓存与密钥
 
@@ -52,10 +52,10 @@ cargo check --manifest-path src-tauri/Cargo.toml
 pnpm tauri build --bundles app,dmg
 ```
 
-双主题端到端回归使用本地合成文稿与模拟模型响应。先运行 `pnpm build`，再运行 `pnpm exec playwright install chromium` 和 `pnpm test:e2e`。本机已安装 Chrome 时也可使用 `PENTIM_BROWSER_CHANNEL=chrome pnpm test:e2e`。设置 `PENTIM_SCREENSHOTS` 为目录可保存实拍。
+双主题端到端回归使用本地合成文稿与模拟模型响应。先运行 `pnpm build`，再运行 `pnpm exec playwright install chromium webkit` 和 `pnpm test:e2e`。Chromium 测试也可使用本机 Chrome，运行 `PENTIM_BROWSER_CHANNEL=chrome pnpm test:e2e`。设置 `PENTIM_SCREENSHOTS` 为目录可保存实拍。
 
 默认测试使用模拟密钥。需要在 macOS 登录钥匙串验证真实读写与删除时，可显式运行 `cargo test --manifest-path src-tauri/Cargo.toml keychain_preset_round_trip_and_idempotent_delete -- --ignored`。
 
 桌面产物位于 `src-tauri/target/release/bundle/macos/` 和 `src-tauri/target/release/bundle/dmg/`，默认使用当前 Mac 的架构。PDF、OCR、Office 解析与重型比较视图按需加载。项目的视觉约定和阶段验收标准见 [DESIGN.md](./DESIGN.md) 与 [ROADMAP.md](./ROADMAP.md)。
 
-Pentim 0.1.0 的 Apple Silicon 安装包和 SHA-256 校验文件已在官网公开。此构建尚未做 Developer ID 签名和公证，首次打开方式见官网的「安装与校验」。[官网与 Mac 下载](https://www.moclab.top/pentim/) · [第四轮验收记录](./RELEASE_REVIEW.md#第四轮验收记录)
+Pentim 0.1.1 的 Apple Silicon 安装包和 SHA-256 校验文件已在官网公开。此构建尚未做 Developer ID 签名和公证，首次打开方式见官网的「安装与校验」。[官网与 Mac 下载](https://www.moclab.top/pentim/) · [0.1.1 验收记录](./RELEASE_REVIEW.md#011-发布验收)

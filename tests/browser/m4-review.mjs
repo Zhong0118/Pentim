@@ -136,7 +136,8 @@ test('语义审阅、批量确认、跨稿定位与独立预设在浅深色工�
   await btn('批量语义归类').click();
   await btn('显示缓存归类').click();
   assert.equal(calls.length, 2);
-  await btn('新比较').click();
+  await btn('返回').click();
+  await btn('清空选择').click();
   await upload([
     original,
     edited,
@@ -165,22 +166,24 @@ test('语义审阅、批量确认、跨稿定位与独立预设在浅深色工�
   await page.waitForFunction(() => !document.querySelector('.summary-action button').disabled);
   assert.equal(calls.length, 4);
   await page.keyboard.press('Meta+,');
-  await btn('新增').click();
-  await page.getByLabel('预设名称').fill('备用中转');
+  await btn('添加自定义连接').click();
+  await btn('保存设置').click();
+  await present('请填写当前连接的接口地址和模型名称');
+  await page.getByLabel('接口地址（Base URL）').fill('https://fixture.invalid/backup/v1');
+  await page.getByLabel('模型名称').fill('fixture-backup');
+  await page.getByText('高级设置', {exact:true}).click();
+  await page.getByLabel('连接名称').fill('备用中转');
   await page.getByLabel('API Key', { exact: true }).fill('backup-fixture');
   await btn('保存设置').click();
   await page.getByRole('dialog').waitFor({ state: 'hidden' });
   await page.keyboard.press('Meta+,');
-  await btn('选择预设').click();
-  await page
-    .getByRole('menuitem', { name: /OpenAI \/ 中转/ })
-    .first()
-    .click();
-  await page.getByLabel('预设名称').fill('主用中转');
+  await page.getByLabel('当前连接').selectOption('legacy-openai');
+  await page.getByText('高级设置', {exact:true}).click();
+  await page.getByLabel('连接名称').fill('主用中转');
   await btn('保存设置').click();
   await page.getByRole('dialog').waitFor({ state: 'hidden' });
   await page.keyboard.press('Meta+,');
-  await present('主用中转');
+  assert.match(await page.getByLabel('当前连接').locator('option:checked').innerText(), /主用中转/);
   await snapshot('presets-dark-1280');
   await page.emulateMedia({ colorScheme: 'light' });
   await page.setViewportSize({ width: 960, height: 700 });
@@ -189,11 +192,21 @@ test('语义审阅、批量确认、跨稿定位与独立预设在浅深色工�
   assert.doesNotMatch(saved, /browser-fixture|backup-fixture|apiKey/);
   assert.ok(JSON.parse(saved).presets.some((p) => p.name === '备用中转'));
   await btn('关闭设置').click();
-  await btn('切换模型预设，当前为主用中转').click();
+  await btn('切换模型连接，当前为主用中转').click();
   await page.getByRole('menuitem', { name: /备用中转/ }).click();
-  await btn('切换模型预设，当前为备用中转').waitFor();
+  await btn('切换模型连接，当前为备用中转').waitFor();
+  await page.keyboard.press('Meta+,');
+  assert.match(await page.getByLabel('当前连接').locator('option:checked').innerText(), /备用中转/);
+  await btn('关闭设置').click();
   const switched = await page.evaluate(() => JSON.parse(localStorage.getItem('pentim.settings.v1')));
   assert.equal(switched.presets.find((p) => p.id === switched.activeId).name, '备用中转');
+  const backup = page.waitForRequest('https://fixture.invalid/backup/v1/chat/completions');
+  await context.route('https://fixture.invalid/backup/v1/chat/completions', route =>
+    route.fulfill({ json: { choices: [{ message: { content: '{"findings":[]}' } }] } }));
+  await btn('汇总版本分歧').click();
+  const request = await backup;
+  assert.equal(request.postDataJSON().model, 'fixture-backup');
+  assert.equal(await request.headerValue('authorization'), 'Bearer backup-fixture');
   assert.equal(calls.length, 4);
   assert.deepEqual(errors, []);
 });

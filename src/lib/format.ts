@@ -86,7 +86,8 @@ export function detectFormat(name: string, magicMime?: string | null): FormatInf
     return { family: 'text', label: CODE_LABELS[ext], engineHint: 'jsdiff 实时比对' };
   }
 
-  return { family: 'text', label: '纯文本', engineHint: 'jsdiff 实时比对' };
+  const label = ['', 'txt', 'text', 'log'].includes(ext) ? '纯文本' : ext.toUpperCase() + ' 文本';
+  return { family: 'text', label, engineHint: 'jsdiff 实时比对' };
 }
 
 export function formatBytes(bytes: number): string {
@@ -95,33 +96,44 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function usesMixedBody(versions: DocumentVersion[]) {
-  return versions.some(v => v.family !== versions[0].family) &&
-    versions.every(v => ['word', 'presentation', 'pdf', 'text'].includes(v.family) || !!v.sheets?.[0]?.sourceLines);
+type ComparedFile = Pick<DocumentVersion, 'name' | 'family' | 'formatLabel'>;
+
+export function fileIdentity(name: string, mime?: string) {
+  const { family, label } = detectFormat(name, mime);
+  return { name, family, formatLabel: label };
 }
 
-export function comparisonVersions(versions: DocumentVersion[]): DocumentVersion[] {
-  if (!usesMixedBody(versions)) return versions;
-  return versions.map(v => ({
-    ...v, family: 'text', lines: v.lines ?? v.sheets?.[0]?.sourceLines ?? (v.pages ?? v.slides ?? []).flatMap(page => page.lines),
-  }));
+const pickerExtensions: Record<FormatFamily, string[]> = {
+  word: ['docx'], pdf: ['pdf'], presentation: ['pptx'],
+  table: ['xlsx', 'xls', 'csv', 'tsv'], image: [...IMAGE_MIMES.keys()], text: [],
+};
+
+export function matchingExtensions(file: ComparedFile): string[] {
+  if (file.family !== 'text') return pickerExtensions[file.family];
+  if (file.formatLabel === 'Markdown') return ['md', 'mdx', 'markdown'];
+  if (file.formatLabel === '纯文本') return [];
+  const known = Object.keys(CODE_LABELS).filter(ext => CODE_LABELS[ext] === file.formatLabel);
+  return known.length ? known : [fileExtension(file.name)].filter(Boolean);
 }
 
-export function checkCompatibility(versions: DocumentVersion[]): string | null {
-  if (versions.length < 2) return null;
-  const families = new Set(versions.map((v) => v.family));
-  if (usesMixedBody(versions)) {
-    for (const version of versions) {
-      const index = version.pages?.findIndex(page => page.ocr === 'failed' || page.ocr === 'empty') ?? -1;
-      if (index >= 0) return `「${version.name}」第 ${index+1} 页的扫描正文未能完整提取，请核对原件后再进行跨格式比较。`;
-    }
-    return null;
-  }
-  if (families.size > 1) {
-    const labels = [...new Set(versions.map((v) => v.formatLabel))].join('、');
-    return `检测到跨类型文件（${labels}），无法直接并排比对，请放入同一类文件。`;
-  }
+export function unsupportedFile(name: string) {
+  const ext = fileExtension(name);
+  if (ext === 'doc' || ext === 'ppt')
+    return `「${name}」是旧版 Office 文件，请另存为 .${ext}x 后比较。`;
+  if (['bin', 'dmg', 'exe', 'mp3', 'mp4', 'mov'].includes(ext))
+    return `「${name}」是二进制文件，无法作为正文比较。请选择文档、表格、图片或文本。`;
+  if (['zip', 'rar', '7z', 'gz', 'tar'].includes(ext))
+    return `「${name}」是压缩包，请解压后选择其中的文件。`;
   return null;
+}
+
+export function checkCompatibility(files: ComparedFile[]): string | null {
+  const first = files[0];
+  if (!first) return null;
+  const other = files.find(file => file.family !== first.family ||
+    (first.family === 'text' && file.formatLabel !== first.formatLabel));
+  if (!other) return null;
+  return `无法跨类型比较「${first.name}」（${first.formatLabel}）和「${other.name}」（${other.formatLabel}）。请选择与「${first.name}」同类的文件。`;
 }
 
 export function isPagedFormat(family: FormatFamily): family is 'presentation' | 'pdf' {

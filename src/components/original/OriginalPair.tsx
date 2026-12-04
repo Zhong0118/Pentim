@@ -1,9 +1,10 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Switch } from '@base-ui/react/switch';
-import type { DocumentVersion, PairDiffResult } from '../../types/pentim';
+import type { DocumentVersion, InlineSegment, PairDiffResult } from '../../types/pentim';
 import { PdfCanvas } from './PdfCanvas';
 import { SlideCanvas } from './SlideCanvas';
 import { WordPage } from './WordPage';
+import { pairedWordParagraphs, correspondingScroll, type WordLines } from './wordLayout';
 
 interface Props {
   left: DocumentVersion;
@@ -20,14 +21,21 @@ export function OriginalPair({ left, right, indices, diff, active, nonce, onSele
   const sync = externalSync ?? localSync;
   const root = useRef<HTMLDivElement>(null),
     driver = useRef<number | null>(null);
+  const [leftLayout, setLeftLayout] = useState<WordLines | null>(null);
+  const [rightLayout, setRightLayout] = useState<WordLines | null>(null);
+  const wordAnchors = useMemo(() => pairedWordParagraphs(diff, leftLayout, rightLayout), [diff, leftLayout, rightLayout]);
+  const expected = useRef(new WeakMap<Element, { top: number; left: number }>());
   const anchors = useMemo(() => {
     const sides = [new Map<number, number>(), new Map<number, number>()];
+    const edits = [new Map<number, InlineSegment[]>(), new Map<number, InlineSegment[]>()];
     for (const row of diff?.rows ?? [])
       if (row.changeIdx !== null) {
         if (row.leftIdx !== null) sides[0].set(row.leftIdx, row.changeIdx);
         if (row.rightIdx !== null) sides[1].set(row.rightIdx, row.changeIdx);
+        if (row.leftIdx !== null && row.segsA) edits[0].set(row.leftIdx, row.segsA);
+        if (row.rightIdx !== null && row.segsB) edits[1].set(row.rightIdx, row.segsB);
       }
-    return sides.map((map) => ({ map, marked: new Set(map.keys()) }));
+    return sides.map((map, i) => ({ map, marked: new Set(map.keys()), edits: edits[i] }));
   }, [diff]);
   const leftPage = indices ? indices[0] : 0,
     rightPage = indices ? indices[1] : 0;
@@ -45,21 +53,34 @@ export function OriginalPair({ left, right, indices, diff, active, nonce, onSele
     driver.current = null;
   }, [active, nonce, diff]);
   function scroll(i: number, source: Element) {
-    if (!sync || driver.current !== i) return;
-    const peer = root.current?.children[1 - i];
-    if (!peer) return;
-    const target = peer.querySelector('iframe')?.contentDocument?.scrollingElement ?? peer;
+    if (!sync) return;
+    const target = root.current?.children[1 - i];
+    if (!target || target === source) return;
+    const word = left.family === 'word' && right.family === 'word';
+    if (word) {
+      const previous = expected.current.get(source);
+      expected.current.delete(source);
+      if (previous && Math.abs(source.scrollTop - previous.top) < 1 && Math.abs(source.scrollLeft - previous.left) < 1) return;
+    } else if (driver.current !== i) return;
     const max = source.scrollHeight - source.clientHeight;
-    if (max > 0) target.scrollTop = (source.scrollTop / max) * (target.scrollHeight - target.clientHeight);
+    if (max > 0) {
+      const fraction = source.scrollTop / max;
+      target.scrollTop = word && wordAnchors.length && source.scrollTop > 0 && source.scrollTop < max - 1
+        ? correspondingScroll(wordAnchors, i, source, target)
+        : fraction * (target.scrollHeight - target.clientHeight);
+    }
     const width = source.scrollWidth - source.clientWidth;
     if (width > 0) target.scrollLeft = (source.scrollLeft / width) * (target.scrollWidth - target.clientWidth);
+    if (word) expected.current.set(target, { top: target.scrollTop, left: target.scrollLeft });
   }
+  const singleSlide = left.family === 'presentation' && indices?.includes(null);
   return (
     <>
-      <div className="original-pair" ref={root}>
+      <div className="original-pair" data-single-slide={singleSlide || undefined} ref={root}>
         {[left, right].map((v, i) => {
           const page = indices ? indices[i] : 0,
             side = i ? 'after' : 'before';
+          if (singleSlide && page === null) return null;
           const { map, marked } = anchors[i];
           const pos = active === undefined ? undefined : diff?.changes[active]?.rows[0];
           const field = i ? 'rightIdx' : 'leftIdx';
@@ -122,8 +143,8 @@ export function OriginalPair({ left, right, indices, diff, active, nonce, onSele
                   changed={marked}
                   side={side}
                   {...focus}
-                  onDrive={drive}
-                  onScroll={(el) => scroll(i, el)}
+                  edits={anchors[i].edits}
+                  onLayout={i ? setRightLayout : setLeftLayout}
                 />
               )}
             </section>

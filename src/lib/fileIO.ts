@@ -1,5 +1,5 @@
 import type { DocumentVersion } from '../types/pentim';
-import { detectFormat, fileExtension, sniffMime } from './format.ts';
+import { detectFormat, fileExtension, sniffMime, unsupportedFile } from './format.ts';
 import { readImageUrl } from './formats/image.ts';
 import { readFileText } from './fileText.ts';
 
@@ -25,6 +25,8 @@ function parentFolderHint(fullPath: string): string {
 export async function readTauriPath(filePath: string, onProgress?: ImportProgress): Promise<DocumentVersion> {
   const { invoke } = await import('@tauri-apps/api/core');
   const name = filePath.split('/').pop() || '未命名文件';
+  const unsupported = unsupportedFile(name);
+  if (unsupported) throw new Error(unsupported);
   const bytes = await invoke<ArrayBuffer | number[]>('read_local_file', { path: filePath }).catch(reason => {
     throw new Error(`无法读取「${name}」：${reason}`);
   });
@@ -43,6 +45,8 @@ export async function readBrowserFile(file: File, onProgress?: ImportProgress): 
 }
 
 async function parseFile(file: File, onProgress?: ImportProgress): Promise<DocumentVersion> {
+  const unsupported = unsupportedFile(file.name);
+  if (unsupported) throw new Error(unsupported);
   const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   const mime = sniffMime(header) ?? file.type;
   const fmt = detectFormat(file.name, mime);
@@ -59,7 +63,6 @@ async function parseFile(file: File, onProgress?: ImportProgress): Promise<Docum
   };
 
   if (fmt.family === 'word') {
-    if (ext === 'doc') throw new Error(`${file.name} 是旧版 Word 文件，请另存为 .docx 后比较`);
     const { readWordBody } = await import('./formats/word.ts');
     version.lines = await readWordBody(file, version);
   } else if (fmt.family === 'pdf') {
@@ -68,7 +71,6 @@ async function parseFile(file: File, onProgress?: ImportProgress): Promise<Docum
     version.pages = await readPdfPages(file, onProgress, boxes => layout.push(boxes));
     version.pdfLayout = layout;
   } else if (fmt.family === 'presentation') {
-    if (ext === 'ppt') throw new Error(`${file.name} 是旧版 PowerPoint 文件，请另存为 .pptx 后比较`);
     const { readSlides } = await import('./formats/presentation.ts');
     version.slides = await readSlides(file);
   } else if (fmt.family === 'table') {
@@ -88,11 +90,16 @@ async function parseFile(file: File, onProgress?: ImportProgress): Promise<Docum
   return version;
 }
 
-export function createPastedVersion(text: string, indexLabel: string): DocumentVersion {
+export function pastedFilename(text: string, indexLabel: string) {
   const looksMarkdown = /^#{1,6}\s|^\s*[-*]\s|\*\*[^*]+\*\*/m.test(text);
   const looksJson = /^\s*[\[{][\s\S]*[\]}]\s*$/.test(text);
   const ext = looksJson ? 'json' : looksMarkdown ? 'md' : 'txt';
-  const name = `粘贴文本 ${indexLabel}.${ext}`;
+  return `粘贴文本 ${indexLabel}.${ext}`;
+}
+
+export function createPastedVersion(text: string, indexLabel: string): DocumentVersion {
+  const name = pastedFilename(text, indexLabel);
+  const ext = fileExtension(name);
   const fmt = detectFormat(name);
   return {
     id: nextId(),

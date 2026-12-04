@@ -1,4 +1,5 @@
-import { createPastedVersion, readBrowserFile } from './fileIO.ts';
+import { fileIdentity } from './format.ts';
+import { createPastedVersion, pastedFilename, readBrowserFile } from './fileIO.ts';
 import { asFile, fileCandidate, type ImportCandidate } from './importSources.ts';
 
 // ClipboardItem may expose only the MIME type, whereas a pasted File retains its original name.
@@ -12,19 +13,20 @@ const clipboardExtensions: Record<string, string> = {
 
 export async function clipboardCandidates(letter: () => string, text?: string, files: File[] = []): Promise<ImportCandidate[]> {
   if (files.length) return files.map(fileCandidate);
-  const plain = (readText: () => Promise<string>): ImportCandidate => ({
+  const plain = (readText: () => Promise<string>, known?: string): ImportCandidate => ({
     kind: 'file',
+    file: known === undefined ? undefined : fileIdentity(pastedFilename(known, letter())),
     async read() {
       const contents = await readText();
       if (!contents.trim()) throw new Error('剪贴板里没有可比较的文本或文件');
       return asFile(createPastedVersion(contents, letter()));
     },
   });
-  if (text !== undefined) return [plain(async () => text)];
+  if (text !== undefined) return [plain(async () => text, text)];
   try {
     if (!navigator.clipboard.read) {
       const contents = await navigator.clipboard.readText();
-      return [plain(async () => contents)];
+      return [plain(async () => contents, contents)];
     }
     const items = await navigator.clipboard.read();
     const candidates: ImportCandidate[] = [];
@@ -32,10 +34,10 @@ export async function clipboardCandidates(letter: () => string, text?: string, f
       const type = item.types.find(t => t.startsWith('image/')) ??
         item.types.find(t => clipboardExtensions[t] || t.startsWith('application/'));
       if (!type) continue;
-      candidates.push({ kind: 'file', async read(progress) {
+      const ext = clipboardExtensions[type] || type.split('/')[1];
+      const name = (type.startsWith('image/') ? '粘贴图片.' : '粘贴文件.') + ext;
+      candidates.push({ kind: 'file', file: fileIdentity(name, type), async read(progress) {
         const blob = await item.getType(type);
-        const ext = clipboardExtensions[type] || type.split('/')[1];
-        const name = (type.startsWith('image/') ? '粘贴图片.' : '粘贴文件.') + ext;
         return asFile(await readBrowserFile(blob instanceof File ? blob : new File([blob], name, { type }), progress));
       } });
     }

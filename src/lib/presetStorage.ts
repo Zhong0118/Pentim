@@ -71,7 +71,7 @@ export function savePreferences(
       !draft.presets.some((p) => p.id === draft.activeId) ||
       draft.presets.some((p) => !p.name.trim())
     )
-      throw new Error('请保留一套启用配置，并填写预设名称');
+      throw new Error('请保留一个当前连接，并填写连接名称');
     const next = decodePreferences(JSON.stringify({ ...draft, revision: stored.revision + 1 })).settings;
     for (const p of next.presets) if (p.baseUrl.trim()) modelEndpoint(p.baseUrl);
     const changes = new Map<string, { key: string; oldOrigin: string; origin: string }>();

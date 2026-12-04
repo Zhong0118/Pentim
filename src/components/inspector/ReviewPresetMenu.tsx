@@ -5,7 +5,7 @@ import type { Review } from '../../workspace/useReview';
 export function ReviewPresetMenu({ review }: { review: Review }) {
   return (
     <Menu.Root>
-      <Menu.Trigger className="review-preset" aria-label={'切换模型预设，当前为' + review.modelName}>
+      <Menu.Trigger className="review-preset" aria-label={'切换模型连接，当前为' + review.modelName}>
         <span>{review.modelName}</span>
         <ChevronDown size={12} strokeWidth={1.75} />
       </Menu.Trigger>

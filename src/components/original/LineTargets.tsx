@@ -17,13 +17,14 @@ export function LineTargets({
   nonce,
   selectLine,
   contextBox,
-}: LineFocus & { boxes: LineBox[]; side?: string; contextBox?: PageBox }) {
+  scrollToActive = true,
+}: LineFocus & { boxes: LineBox[]; side?: string; contextBox?: PageBox; scrollToActive?: boolean }) {
   const current = useRef<HTMLButtonElement>(null);
   const context = useRef<HTMLSpanElement>(null);
   const selectedBox = boxes.find((b) => b.line === active);
   useLayoutEffect(() => {
-    (current.current ?? context.current)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [active, nonce, selectedBox, contextBox]);
+    if (scrollToActive) (current.current ?? context.current)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [active, nonce, selectedBox, contextBox, scrollToActive]);
   return (
     <>
       {contextBox && (

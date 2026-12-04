@@ -115,6 +115,7 @@ export function HomeView({ imports, presets, sidebar, onPreset, history, desktop
       <section className="home-editor">
         <div className="mx-auto w-full max-w-[780px]">
           <h1>放入版本开始比较</h1>
+          <p className="import-guide">一次可选 2–5 份同类文件，按导入顺序标为 A、B、C…，或放入两个文件夹。三份以上的文本会打开总览，其他格式可在顶栏切换对照版本。</p>
           <div className="import-grid">
             {slot(0)}
             <button
@@ -136,6 +137,9 @@ export function HomeView({ imports, presets, sidebar, onPreset, history, desktop
             </p>
           )}
           <div className="my-4 flex flex-wrap gap-2">
+            {imports.stage[0] && imports.stage[1] && !imports.error && (
+              <button className="action-primary" disabled={imports.busy} onClick={imports.resume}>继续比较</button>
+            )}
             <button className="control-button" onClick={() => imports.openFiles()}>
               <FilePlus2 size={15} strokeWidth={1.75} />
               打开文件
@@ -148,6 +152,7 @@ export function HomeView({ imports, presets, sidebar, onPreset, history, desktop
               <ClipboardPaste size={15} strokeWidth={1.75} />
               粘贴
             </button>
+            {imports.stage.some(Boolean) && <button className="link-button" disabled={imports.busy} onClick={() => imports.reset()}>清空选择</button>}
           </div>
           <RecentHistory history={history} open={imports.reopen} desktop={desktop} busy={imports.busy}/>
           <section className="sample-list">
@@ -164,7 +169,7 @@ export function HomeView({ imports, presets, sidebar, onPreset, history, desktop
       {sidebar && (
         <aside className="home-aside">
           <h2>导入方式</h2>
-          <p>放入两份兼容版本即可进入比较。一次可放入 2–5 份文件，或两个文件夹。</p>
+          <p>可以拖入文件、打开本地文件，或粘贴文字。选好两份同类文件后会自动进入比较。</p>
           <h2>快捷键</h2>
           <dl>
             <dt>打开文件</dt>

@@ -1,4 +1,5 @@
 import { diffArrays } from 'diff';
+import { slideContent, matchRelatedSlides } from './slideContent.ts';
 import { matchPdfPageGaps } from './pdfPageGaps.ts';
 import type { PageBody } from '../../types/pentim';
 
@@ -20,7 +21,7 @@ export function comparePages(
   const rightToLeft = new Map<number, number>();
 
   // Each pass consumes only unmatched slides. Repeated text is paired in reading order.
-  function matchBy(key: (slide: PageBody) => string | undefined, uniqueOnly = true) {
+  function matchBy(key: (slide: PageBody) => string | undefined, uniqueOnly = true, respectIdentity = false) {
     function buckets(slides: PageBody[], matched: Map<number, number>) {
       const groups = new Map<string, number[]>();
       slides.forEach((slide, index) => {
@@ -38,6 +39,8 @@ export function comparePages(
       const to = available.get(value);
       if (!to || (uniqueOnly && (from.length !== 1 || to.length !== 1))) continue;
       for (let n = 0; n < Math.min(from.length, to.length); n++) {
+        const a = left[from[n]].creationId, b = right[to[n]].creationId;
+        if (respectIdentity && a && b && a !== b) continue;
         leftToRight.set(from[n], to[n]);
         rightToLeft.set(to[n], from[n]);
       }
@@ -46,19 +49,28 @@ export function comparePages(
 
   if (family === 'presentation') {
     matchBy(s => s.creationId);
-    matchBy(s => JSON.stringify([s.id, s.lines]));
+    matchBy(s => JSON.stringify([s.id, s.lines, s.imageKey]));
   }
-  matchBy(s => family === 'pdf' && !s.lines.length ? undefined : JSON.stringify(s.lines), false);
+  matchBy(s => family === 'pdf' && !s.lines.length ? undefined : JSON.stringify([s.lines, s.imageKey]), false);
   // Re-exporting a deck can renumber its slides. Prefer surviving text over numeric IDs.
-  matchBy(s => s.lines.join('').replace(/[\s\p{P}]/gu, ''));
-  if (family === 'pdf') matchBy(s => s.bodyTitle);
-  matchBy(s => s.lines.find(line => line.trim())?.trim());
-  matchBy(s => s.lines.length > 1 ? JSON.stringify(s.lines.slice(1)) : undefined);
+  matchBy(s => {
+    const text = s.lines.join('').replace(/[\s\p{P}]/gu, '');
+    return text ? JSON.stringify([text, s.imageKey]) : undefined;
+  });
   if (family === 'pdf') {
+    matchBy(s => s.bodyTitle);
+    matchBy(s => s.lines.find(line => line.trim())?.trim());
+    matchBy(s => s.lines.length > 1 ? JSON.stringify(s.lines.slice(1)) : undefined);
     matchPdfPageGaps(left, right, leftToRight, rightToLeft);
   } else {
-    const renumbered = [...leftToRight].some(([a, b]) => left[a].id !== right[b].id);
-    if (!renumbered) matchBy(s => JSON.stringify([s.id, s.creationId]));
+    const titles = new Map<PageBody, string | undefined>(), words = new Map<PageBody, string[]>();
+    for (const deck of [left, right]) slideContent(deck).forEach((features, i) => {
+      titles.set(deck[i], features.title);
+      words.set(deck[i], features.lines);
+    });
+    // Re-exports may reuse the same page number for an unrelated slide.
+    matchBy(s => titles.get(s), true, true);
+    matchRelatedSlides(left, right, leftToRight, rightToLeft, words);
   }
 
   const originalOrder = [...leftToRight.keys()].sort((a, b) => a - b);
@@ -91,7 +103,7 @@ export function comparePages(
       result.push({ left: null, right: index, kind: 'added', moved: false });
     } else {
       const original = left[from].lines;
-      const same = original.length === slide.lines.length && original.every((s, i) => s === slide.lines[i]);
+      const same = left[from].imageKey === slide.imageKey && original.length === slide.lines.length && original.every((s, i) => s === slide.lines[i]);
       const unreadable = family === 'pdf' && (hasMissingPdfText(left[from]) || hasMissingPdfText(slide));
       const kind = unreadable ? 'unreadable' : same ? 'same' : 'modified';
       result.push({ left: from, right: index, kind, moved: moved.has(from) });

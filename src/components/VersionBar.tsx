@@ -249,6 +249,7 @@ export function VersionBar({
   );
   const shortcuts = versions.length > 2 && (
     <div role="group" aria-label="切换对照版本" className="flex shrink-0 items-center gap-1">
+      <span className="text-[11px] text-[var(--text-3)]">对照</span>
       {versions.filter(v => v.id !== leftVer.id).map(v => {
         const letter = versionLetter(versions, v.id);
         return (
@@ -268,8 +269,10 @@ export function VersionBar({
     return (
       <div className="pentim-step-corner flex h-[38px] shrink-0 items-center gap-2.5 border-b pl-3.5 pr-5" style={barStyle}>
         {leftPicker}
+        {originals && <OriginalButton version={leftVer} label="左侧"/>}
         {swap}
         {rightPicker}
+        {originals && <OriginalButton version={rightVer} label="右侧"/>}
         {shortcuts}
       </div>
     );
@@ -279,6 +282,7 @@ export function VersionBar({
     <div className="relative grid h-[38px] shrink-0 grid-cols-2 border-b" style={barStyle}>
       <div className="flex h-full min-w-0 items-center gap-2 pl-3.5 pr-5">
         {leftPicker}
+        {originals && <OriginalButton version={leftVer} label="左侧"/>}
         {mode === 'image' && (
           <span className="ml-auto shrink-0 text-[11.5px] tabular-nums"
             style={{ fontFamily: 'var(--mono)', color: 'var(--text-3)' }}>
@@ -297,10 +301,7 @@ export function VersionBar({
           </span>
         )}
         {shortcuts}
-        {originals && <div className="ml-auto flex shrink-0 gap-1">
-          <OriginalButton version={leftVer} label="左侧"/>
-          <OriginalButton version={rightVer} label="右侧"/>
-        </div>}
+        {originals && <OriginalButton version={rightVer} label="右侧"/>}
       </div>
     </div>
   );

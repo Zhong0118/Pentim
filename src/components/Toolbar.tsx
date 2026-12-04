@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronDown, ChevronUp, PanelRight, Plus, Settings } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronUp, PanelRight, Settings } from 'lucide-react';
 import { BrandStepIcon } from './BrandMarks';
 import { ChoiceGroup } from './ChoiceGroup';
 import { documentViews, viewChoices, viewLabels } from '../lib/preferences';
@@ -10,7 +10,6 @@ interface Props {
   fromFolder: boolean;
   inspectorOpen: boolean;
   onToggleInspector: () => void;
-  onNew: () => void;
   onBack: () => void;
   onSettings: () => void;
 }
@@ -67,7 +66,6 @@ export function Toolbar({
   fromFolder,
   inspectorOpen,
   onToggleInspector,
-  onNew,
   onBack,
   onSettings,
 }: Props) {
@@ -78,16 +76,10 @@ export function Toolbar({
         <strong className="brand-title">Pentim · 叠迹</strong>
         {c.view !== 'home' && (
           <>
-            <span className="format-badge">{c.view === 'folder' ? '文件夹' : c.mixedBody ? '纯文本' : c.versions[0]?.formatLabel}</span>
-            {fromFolder && (
-              <button onClick={onBack}>
-                <ArrowLeft size={14} strokeWidth={1.75} />
-                返回文件夹
-              </button>
-            )}
-            <button onClick={onNew}>
-              <Plus size={14} strokeWidth={1.75} />
-              新比较
+            <span className="format-badge">{c.view === 'folder' ? '文件夹' : c.versions[0]?.formatLabel.replace(/ 正文$/, '')}</span>
+            <button onClick={onBack} title={fromFolder ? '返回文件夹列表' : '返回文件选择'}>
+              <ArrowLeft size={14} strokeWidth={1.75} />
+              {fromFolder ? '返回文件夹' : '返回'}
             </button>
           </>
         )}

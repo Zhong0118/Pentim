@@ -43,6 +43,7 @@ function InspectorBody({ comparison, review }: InspectorProps) {
       filter={comparison.filter}
       onFilterChange={comparison.changeFilter}
       activeChangeIdx={comparison.activeChangeIdx}
+      reveal={comparison.inspectorReveal}
       onSelectChange={comparison.jumpToChange}
       marks={review.marks}
       onToggleMark={review.handleToggleMark}

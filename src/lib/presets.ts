@@ -46,6 +46,9 @@ export function decodePreferences(raw: string | null) {
         p.id,
         (typeof p.name === 'string' && p.name.trim()) || providerNames[p.provider as AiProvider],
       );
+      // Older builds kept the factory name after a built-in connection changed protocol.
+      const factory = protocols.find(protocol => p.id === 'legacy-' + protocol);
+      if (factory && preset.name === providerNames[factory]) preset.name = providerNames[preset.provider];
       if (typeof p.model === 'string') preset.model = p.model;
       if (typeof p.baseUrl === 'string') preset.baseUrl = p.baseUrl;
       if (p.provider === 'claude') preset.auth = p.auth === 'bearer' ? 'bearer' : 'x-api-key';

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { decodePreferences } from '../src/lib/presets.ts';
 import { loadPreferences, requestKey, savePreferences, settingsKey } from '../src/lib/presetStorage.ts';
 
 import { askModel } from '../src/lib/ai.ts';
@@ -160,4 +161,14 @@ test('含内联凭据的中转地址不可写入元信息', async () => {
     await assert.rejects(savePreferences(f.storage, f.vault, s, draft, {}), /接口地址/);
     assert.doesNotMatch(f.disk.get(settingsKey), /url-secret/);
   }
+});
+
+test('旧内置连接改协议后显示实际服务，自定义连接保留作者命名', () => {
+  const { settings } = decodePreferences(null);
+  const first = settings.presets[0];
+  first.provider = 'openai';
+  settings.presets.push({ ...first, id:'custom-claude', name:'Claude' });
+  const saved = decodePreferences(JSON.stringify(settings)).settings;
+  assert.equal(saved.presets[0].name, 'OpenAI / 中转');
+  assert.equal(saved.presets.at(-1).name, 'Claude');
 });

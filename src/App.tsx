@@ -1,3 +1,4 @@
+import { asFile, asFolder } from './lib/importSources';
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { isTauriRuntime } from './lib/fileIO';
 import { RECENT_PRESETS } from './lib/sampleData';
@@ -44,6 +45,13 @@ export function App() {
   const { view, versions, activeFamily, textMode } = comparison;
   const openSettings = () => preferences.setSettingsOpen(true);
 
+  function goBack() {
+    if (view === 'compare' && folders) { imports.reset(); comparison.showFolder(); return; }
+    imports.reset(view === 'folder' && folders ? folders.map(asFolder) : versions.map(asFile));
+    setFolders(null);
+    comparison.goHome(view === 'compare');
+  }
+
   function newComparison() { imports.reset(); setFolders(null); comparison.goHome(); }
 
   useAppCommands({
@@ -71,19 +79,19 @@ export function App() {
       <input type="file" multiple hidden ref={el => { imports.directoryRef.current=el; el?.setAttribute('webkitdirectory',''); }}
         onChange={e=>imports.folderInput(e.target.files)}/>
       <Toolbar comparison={comparison} inTauri={inTauri} fromFolder={!!folders && view==='compare'} inspectorOpen={inspectorOpen}
-        onToggleInspector={()=>setInspectorOpen(v=>!v)} onNew={newComparison} onBack={()=>{imports.reset(); comparison.showFolder();}} onSettings={openSettings}/>
+        onToggleInspector={()=>setInspectorOpen(v=>!v)} onBack={goBack} onSettings={openSettings}/>
       {folders && <div className={view==='folder' ? 'flex min-h-0 flex-1' : 'hidden'}>
         <FolderCompare sources={folders} initialRows={folderRows} active={view==='folder'} sidebar={inspectorOpen}
           onCompare={comparison.startCompareWith} onError={setImportError}/>
       </div>}
       {view==='home' && <HomeView desktop={inTauri} history={history} imports={imports} sidebar={inspectorOpen} presets={RECENT_PRESETS}
         onPreset={preset=>comparison.startCompareWith(preset.versions)}/>}
-      {view==='compare' && <Suspense fallback={<div className="flex-1" role="status">正在打开比较…</div>}><ComparisonWorkspace comparison={comparison} review={review} inspectorOpen={inspectorOpen}/></Suspense>}
+      {view==='compare' && <Suspense fallback={<div className="flex-1" role="status">正在打开比较…</div>}><ComparisonWorkspace comparison={comparison} review={review} inspectorOpen={inspectorOpen} openInspector={() => setInspectorOpen(true)}/></Suspense>}
       <StatusBar
         leftPrimary={imports.ocrProgress ?? (
           view === 'folder' ? '目录对比' : view === 'home'
             ? imports.busy ? '正在读取版本…' : '就绪 · 单窗口专注一组比较'
-            : comparison.mixedBody ? '跨格式对比 · 已自动提取正文' : `自动识别：${versions[0]?.formatLabel ?? '纯文本'}`
+            : `自动识别：${versions[0]?.formatLabel ?? '纯文本'}`
         )}
         leftSecondary={
           view === 'folder' ? '递归比较目录与文件内容' : view === 'home'
@@ -94,7 +102,9 @@ export function App() {
                 ? `多版本总览 · 基准 ${versionLetter(versions, comparison.baseId)}`
                 : `同组 ${versions.length} 个版本（${versionLetter(versions, comparison.leftVer?.id ?? '')} → ${versionLetter(versions, comparison.rightVer?.id ?? '')}）`
         }
-        hintText={view === 'compare' && activeFamily !== 'image' ? '⌥↑ / ⌥↓ 跳转改动' : undefined}
+        hintText={view !== 'compare' ? undefined : versions.length > 2
+          ? textMode === 'ov' ? '点版本名查看两份稿件' : '点版本字母切换右侧文件'
+          : activeFamily !== 'image' ? '⌥↑ / ⌥↓ 跳转改动' : undefined}
         showAppendPrompt={view === 'compare' && versions.length < 5}
         onAppendVersion={() => imports.openFiles()}
         resolvedTheme={preferences.resolvedTheme}

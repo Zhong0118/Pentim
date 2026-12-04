@@ -26,9 +26,10 @@ interface WorkspaceProps {
   comparison: Comparison;
   review: Review;
   inspectorOpen: boolean;
+  openInspector: () => void;
 }
 
-export function ComparisonWorkspace({ comparison, review, inspectorOpen }: WorkspaceProps) {
+export function ComparisonWorkspace({ comparison, review, inspectorOpen, openInspector }: WorkspaceProps) {
   const {
     activeFamily,
     versions,
@@ -131,7 +132,7 @@ export function ComparisonWorkspace({ comparison, review, inspectorOpen }: Works
                 diff={pairDiff}
                 active={activeChangeIdx}
                 nonce={flashNonce}
-                onSelect={jumpToChange}
+                onSelect={index => { comparison.selectFromWord(index); openInspector(); }}
               />
             ) : textMode === 'ov' && overview ? (
               <OverviewView focus={comparison.overviewFocus}

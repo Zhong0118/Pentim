@@ -12,8 +12,8 @@ import type { DocumentVersion } from '../types/pentim';
 
 type Page = PageComparison['pages'][number];
 
-function PageBodyDiff({ page, original, versions, sync, changedLinesOnly, pageDiff:diff, activeLineChange:activeChange, focusChange, focusNonce }: {
-  page:Page; original:boolean; sync:boolean; changedLinesOnly:boolean; versions:[DocumentVersion,DocumentVersion];
+function PageBodyDiff({ page, original, versions, singleSide, sync, changedLinesOnly, pageDiff:diff, activeLineChange:activeChange, focusChange, focusNonce }: {
+  page:Page; original:boolean; singleSide?:'a'|'b'; sync:boolean; changedLinesOnly:boolean; versions:[DocumentVersion,DocumentVersion];
 } & Pick<PageComparison,'pageDiff'|'activeLineChange'|'focusChange'|'focusNonce'>) {
   const left = {id:page.key+'/A',lines:page.before?.lines ?? []}, right = {id:page.key+'/B',lines:page.after?.lines ?? []};
   if (original) return <OriginalPair sync={sync} left={versions[0]} right={versions[1]} indices={[page.leftIndex,page.rightIndex]} diff={diff}
@@ -41,10 +41,10 @@ function PageBodyDiff({ page, original, versions, sync, changedLinesOnly, pageDi
     );
   }
   if (!diff.rows.length) {
-    return <p className="p-4 text-[13px] text-[var(--text-3)]">此页没有可比较的正文</p>;
+    return <p className="p-4 text-[13px] text-[var(--text-3)]">此页没有可比较的正文，可在「原件对照」查看</p>;
   }
   return (
-    <SplitDiffView sync={sync} onlyChanges={changedLinesOnly}
+    <SplitDiffView singleSide={singleSide} sync={sync} onlyChanges={changedLinesOnly}
       prefix={page.key} left={left} right={right} diff={diff} markdownHeadings={false}
       activeChangeIdx={activeChange} flashNonce={focusNonce} onSelectChange={focusChange}
     />
@@ -54,11 +54,16 @@ function PageBodyDiff({ page, original, versions, sync, changedLinesOnly, pageDi
 export function PageDiffView({ tools, textSync, changedLinesOnly, visiblePages, onlyChanged, setOnlyChanged, selected, select, sourceMode, versions, pdfRerun, ...focus }:
   PageComparison & { tools:ReactNode; textSync:boolean; changedLinesOnly:boolean; pdfRerun: Comparison['pdfRerun']; sourceMode: Comparison['sourceMode']; versions: [DocumentVersion, DocumentVersion] }) {
   const [sync,setSync]=useState(true);
+  const singleSide = selected && versions[0].family === 'presentation'
+    ? selected.leftIndex === null ? 'b' : selected.rightIndex === null ? 'a' : undefined : undefined;
   return <>
+    {singleSide && selected && <p className="single-slide-label">{singleSide === 'a'
+      ? `删除页 · 仅在左侧版本的第 ${selected.leftIndex! + 1} 页出现`
+      : `新增页 · 仅在右侧版本的第 ${selected.rightIndex! + 1} 页出现`}</p>}
     {!selected ? <p className="flex-1 p-4 text-[13px]">没有符合筛选条件的页面</p>
       : sourceMode === 'pixels' && selected.leftIndex !== null && selected.rightIndex !== null
         ? <PagePixels key={selected.key} versions={versions} pages={[selected.leftIndex, selected.rightIndex]}/>
-        : <PageBodyDiff changedLinesOnly={changedLinesOnly} sync={sourceMode==='body' ? textSync : sync} {...focus} key={sourceMode === 'body' ? selected.key : 'original'} page={selected} original={sourceMode !== 'body'} versions={versions}/>}
+        : <PageBodyDiff singleSide={singleSide} changedLinesOnly={changedLinesOnly} sync={sourceMode==='body' ? textSync : sync} {...focus} key={sourceMode === 'body' ? selected.key : 'original'} page={selected} original={sourceMode !== 'body'} versions={versions}/>}
     {versions[0].family==='pdf' && selected && <div className="pdf-sources">{[selected.before,selected.after].map((page,i)=>{
       if(!page) return <span key={i}/>;
       const physical=(i?selected.rightIndex:selected.leftIndex)!;
@@ -72,7 +77,7 @@ export function PageDiffView({ tools, textSync, changedLinesOnly, visiblePages, 
         key: p.key, label: p.location, detail: p.status + ' · ' + p.title }))}/>
         <span className="truncate">{selected.status}</span></>}
       <div className="ml-auto"/>{tools}
-      {sourceMode==='original' && <label className="filter-switch"><Switch.Root checked={sync} onCheckedChange={setSync}><Switch.Thumb/></Switch.Root>左右同步滚动</label>}
+      {sourceMode==='original' && selected?.before && selected.after && <label className="filter-switch"><Switch.Root checked={sync} onCheckedChange={setSync}><Switch.Thumb/></Switch.Root>左右同步滚动</label>}
       <label className="filter-switch"><Switch.Root checked={onlyChanged} onCheckedChange={setOnlyChanged}><Switch.Thumb/></Switch.Root>只看有改动页</label>
     </div>
   </>;

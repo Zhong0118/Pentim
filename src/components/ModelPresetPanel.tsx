@@ -4,8 +4,6 @@ import { askModel } from '../lib/ai';
 import { modelOrigin, newPreset, providerNames, selectedPreset, type ModelPreset, type Preferences } from '../lib/presets';
 import { requestKey } from '../lib/presetStorage';
 import { desktopVault, presetVault } from '../lib/presetVault';
-import { ChoiceGroup } from './ChoiceGroup';
-import { SectionPicker } from './SectionPicker';
 
 interface Props {
   draft: Preferences;
@@ -34,7 +32,7 @@ export function ModelPresetPanel({ draft, saved, update, edits, setKey, clearCac
     change({ ...draft, presets: draft.presets.map((v) => (v.id === p.id ? { ...v, ...patch } : v)) });
   }
   function add() {
-    const next = newPreset(p.provider, crypto.randomUUID(), '新预设');
+    const next = { ...newPreset('openai', crypto.randomUUID(), '自定义连接'), baseUrl: '', model: '' };
     change({ ...draft, presets: [...draft.presets, next], activeId: next.id });
   }
   function remove() {
@@ -55,45 +53,13 @@ export function ModelPresetPanel({ draft, saved, update, edits, setKey, clearCac
   return (
     <>
       <div className="preset-selector">
-        <SectionPicker
-          inDialog
-          label="预设"
-          value={p.id}
-          options={draft.presets.map((v) => ({
-            key: v.id,
-            label: v.name,
-            detail: providerNames[v.provider],
-          }))}
-          select={(activeId) => change({ ...draft, activeId })}
-        />
-        <Button className="link-button" onClick={add}>
-          新增
-        </Button>
-        <Button className="link-button" disabled={draft.presets.length === 1} onClick={remove}>
-          删除
-        </Button>
+        <label>当前连接
+          <select value={p.id} onChange={e => change({ ...draft, activeId: e.target.value })}>
+            {draft.presets.map(v => <option key={v.id} value={v.id}>{v.name}{v.model && ' · ' + v.model}</option>)}
+          </select>
+        </label>
+        <Button className="link-button" onClick={add}>添加自定义连接</Button>
       </div>
-      <label>
-        预设名称
-        <input value={p.name} onChange={(e) => edit({ name: e.target.value })} />
-      </label>
-      <ChoiceGroup
-        label="接口协议"
-        value={p.provider}
-        values={['claude', 'openai', 'ollama']}
-        names={providerNames}
-        select={(provider) => {
-          const defaults = newPreset(p.provider, p.id, p.name);
-          const next = newPreset(provider, p.id, p.name);
-          const baseUrl = p.baseUrl === defaults.baseUrl ? next.baseUrl : p.baseUrl;
-          edit({
-            provider,
-            auth: next.auth,
-            baseUrl,
-            model: p.model === defaults.model ? next.model : p.model,
-          });
-        }}
-      />
       <label>
         接口地址（Base URL）
         <input
@@ -111,7 +77,7 @@ export function ModelPresetPanel({ draft, saved, update, edits, setKey, clearCac
         />
       </label>
       <label>
-        API Key
+        API Key{p.provider === 'ollama' && '（可选）'}
         <input
           type="password"
           autoComplete="off"
@@ -131,24 +97,36 @@ export function ModelPresetPanel({ draft, saved, update, edits, setKey, clearCac
             setKey(p.id, '');
           }}
         >
-          清除这套预设的密钥
+          清除此连接的密钥
         </button>
       )}
-      {p.provider === 'claude' && (
-        <div className="setting-row">
-          <strong>认证方式</strong>
-          <ChoiceGroup
-            label="Claude 认证方式"
-            value={p.auth ?? 'x-api-key'}
-            values={['x-api-key', 'bearer']}
-            names={{ 'x-api-key': 'x-api-key', bearer: 'Bearer' }}
-            select={(auth) => edit({ auth })}
-          />
-        </div>
-      )}
+      <details key={p.id} className="connection-details">
+        <summary>高级设置</summary>
+        <label>连接名称
+          <input value={p.name} onChange={e => edit({ name: e.target.value })}/>
+        </label>
+        <label>接口协议
+          <select value={p.provider} onChange={e => {
+            const provider = e.target.value as ModelPreset['provider'];
+            const old = newPreset(p.provider, p.id, p.name), next = newPreset(provider, p.id, p.name);
+            const builtinName = p.id.startsWith('legacy-') && p.name === providerNames[p.provider];
+            edit({ provider, name: builtinName ? providerNames[provider] : p.name, auth: next.auth,
+              baseUrl: p.baseUrl === old.baseUrl ? next.baseUrl : p.baseUrl,
+              model: p.model === old.model ? next.model : p.model });
+          }}>
+            {Object.entries(providerNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        {p.provider === 'claude' && <label>认证方式
+          <select value={p.auth ?? 'x-api-key'} onChange={e => edit({ auth: e.target.value === 'bearer' ? 'bearer' : 'x-api-key' })}>
+            <option value="x-api-key">x-api-key</option><option value="bearer">Bearer</option>
+          </select>
+        </label>}
+        <Button className="link-button" disabled={draft.presets.length === 1} onClick={remove}>删除此连接</Button>
+      </details>
       <p>
         {desktopVault ? '密钥存入 macOS 钥匙串。' : '浏览器密钥仅在当前页面会话内有效。'}
-        测试连接仅发送探测消息。
+        保存后，审阅使用此连接。
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <Button className="control-button" disabled={probe === '正在测试…'} onClick={test}>

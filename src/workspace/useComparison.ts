@@ -9,17 +9,16 @@ import { computePairDiff } from '../lib/diffEngine';
 import { sheetTextLines } from '../lib/comparison/workbook';
 import { useWorkbookComparison } from './useWorkbookComparison';
 import { usePageComparison } from './usePageComparison';
-import { checkCompatibility, comparisonVersions, usesMixedBody, isPagedFormat } from '../lib/format';
+import { checkCompatibility, isPagedFormat } from '../lib/format';
 
 import { restoreView, type viewLabels } from '../lib/preferences';
 
 export function useComparison(showToast: (message: string) => void, defaults: DefaultViews) {
   const overviewScrollRef = useRef(0);
   const [view, setView] = useState<'home' | 'compare' | 'folder'>('home');
-  const [sources, setVersions] = useState<DocumentVersion[]>([]);
-  const latestVersions = useRef(sources);
+  const [versions, setVersions] = useState<DocumentVersion[]>([]);
+  const latestVersions = useRef(versions);
   const pdfRerun = usePdfRerun(latestVersions, setVersions, showToast);
-  const versions = useMemo(() => comparisonVersions(sources), [sources]);
   const [leftId, setLeftId] = useState('');
   const [rightId, setRightId] = useState('');
   const [baseId, setBaseId] = useState('');
@@ -34,6 +33,7 @@ export function useComparison(showToast: (message: string) => void, defaults: De
   const [filter, setFilter] = useState<FilterKind>('all');
   const [activeChangeIdx, setActiveChangeIdx] = useState(0);
   const [flashNonce, setFlashNonce] = useState(0);
+  const [inspectorReveal, setInspectorReveal] = useState(0);
   const [overviewFocus,setOverviewFocus] = useState<{key:string;tick:number}>();
   const [selectedOvKey, setSelectedOvKey] = useState<string | null>(null);
 
@@ -41,7 +41,13 @@ export function useComparison(showToast: (message: string) => void, defaults: De
   const [byAddress, setByAddress] = useState(false);
   const startCompareWith = useCallback((list: DocumentVersion[], saved?: string, selection?:HistorySelection) => {
     if (list.length < 2) return;
-    const family = usesMixedBody(list) ? 'text' : list[0].family;
+    const mismatch = checkCompatibility(list);
+    if (mismatch) { showToast(mismatch); return; }
+    if (!saved && !selection && list.length === latestVersions.current.length && list.every((v, i) => v === latestVersions.current[i])) {
+      setView('compare');
+      return;
+    }
+    const family = list[0].family;
     const mode = restoreView(family,list.length,defaults,saved);
     setIgnoreSpace(false); setIgnoreCase(false); setChangedLinesOnly(false); setSyncScroll(true);
     latestVersions.current = list;
@@ -58,7 +64,7 @@ export function useComparison(showToast: (message: string) => void, defaults: De
     setByAddress(mode === 'address');
     setImageMode(mode === 'split' || mode === 'pixel' ? mode : 'curtain');
     setView('compare');
-  }, [defaults]);
+  }, [defaults, showToast]);
 
   const appendVersions = useCallback((incoming: DocumentVersion[]) => {
     if (latestVersions.current.length + incoming.length > 5) { showToast('一组最多比较 5 个版本'); return; }
@@ -70,7 +76,7 @@ export function useComparison(showToast: (message: string) => void, defaults: De
     }
     latestVersions.current = merged;
     setVersions(merged);
-    if (merged.length >= 3 && (merged[0].family === 'text' || usesMixedBody(merged))) {
+    if (merged.length >= 3 && merged[0].family === 'text') {
       setTextMode('ov');
     }
     showToast(`已追加 ${incoming.length} 个版本`);
@@ -252,6 +258,7 @@ export function useComparison(showToast: (message: string) => void, defaults: De
     const visible = pairDiff?.changes.filter(c => next === 'all' || c.kind === next);
     if (visible?.length && !visible.some(c => c.index === activeChangeIdx)) {
       setActiveChangeIdx(visible[0].index);
+      setFlashNonce(n => n + 1);
     }
   }
 
@@ -261,14 +268,21 @@ export function useComparison(showToast: (message: string) => void, defaults: De
     setIgnoreSpace(value: boolean) { setIgnoreSpace(value); setActiveChangeIdx(0); setFilter('all'); },
     setIgnoreCase(value: boolean) { setIgnoreCase(value); setActiveChangeIdx(0); setFilter('all'); },
     pdfRerun, sourceMode, setSourceMode, byAddress, setByAddress,
-    view, showFolder: () => setView('folder'), goHome: () => { latestVersions.current = []; setVersions([]); setView('home'); }, startCompareWith, appendVersions,
-    sources, currentMode, currentSources: () => latestVersions.current,
-    versions, mixedBody: versions !== sources, leftVer, rightVer, baseId, activeFamily, selectBase,
+    view, showFolder: () => setView('folder'), goHome: (keepFiles = false) => {
+      if (!keepFiles) { latestVersions.current = []; setVersions([]); }
+      setView('home');
+    }, startCompareWith, appendVersions,
+    sources: versions, currentMode, currentSources: () => latestVersions.current,
+    versions, leftVer, rightVer, baseId, activeFamily, selectBase,
     handleSelectSide, handleSwapCompare, handleJumpFromOverview,
     textMode, changeTextMode, imageMode, setImageMode, onlyChanged, setOnlyChanged,
     overviewFocus, focusOverview(key:string){setSelectedOvKey(key);setOverviewFocus(prev=>({key,tick:(prev?.tick??0)+1}));},
     tableText, pairDiff, overview, selectedOverviewRow, setSelectedOvKey, overviewScrollRef,
     filter, changeFilter, activeChangeIdx, flashNonce, jumpToChange, pageComparison,
+    inspectorReveal, selectFromWord(index: number) {
+      jumpToChange(index, false);
+      setInspectorReveal(n => n + 1);
+    },
     workbook: {...workbook, selectSheet(name:string) {
       workbook.selectSheet(name);
       setActiveChangeIdx(0);

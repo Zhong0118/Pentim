@@ -1,4 +1,4 @@
-import { ExternalLink } from 'lucide-react';
+import { Download, Eye } from 'lucide-react';
 import { useState } from 'react';
 import type { DocumentVersion } from '../../types/pentim';
 export function OriginalButton({ version, label }: { version: DocumentVersion; label: string }) {
@@ -16,6 +16,10 @@ export function OriginalButton({ version, label }: { version: DocumentVersion; l
       }
     } catch (err) { setError(String(err)); }
   }
-  return <><button className="icon-control" title={(version.path ? '系统预览' : '下载') + label + '原件 · ' + (version.path ?? version.name)} aria-label={(version.path ? '预览' : '下载')+label+'原件'} onClick={open}><ExternalLink size={14} strokeWidth={1.75}/></button>
-    {error && <small role="alert">{error}</small>}</>;
+  const action = version.path ? '快速查看原件' : '下载原件';
+  const Icon = version.path ? Eye : Download;
+  return <><button className="original-action" title={action + ' · ' + (version.path ?? version.name)}
+    aria-label={action + ' · ' + label + ' ' + version.name} onClick={open}>
+    <Icon size={14} strokeWidth={1.75} />{action}
+  </button>{error && <small role="alert">{error}</small>}</>;
 }
