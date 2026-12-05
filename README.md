@@ -60,6 +60,12 @@ pnpm tauri build --bundles app,dmg
 
 打开「偏好设置 → 外观 → 检查更新」可查看当前安装版本与官网正式版。点击检查时，应用只读取官网公开的版本信息；发现新版后可打开官网下载页，自行下载安装。
 
-Pentim 0.1.2 的 Apple Silicon 安装包与校验文件由官网分发。此版本采用 ad-hoc 签名，尚未做 Apple 公证。首次打开方式见官网的「安装与校验」。[下载 DMG](https://www.moclab.top/pentim/downloads/Pentim-0.1.2-arm64.dmg) · [SHA-256 校验文件](https://www.moclab.top/pentim/downloads/Pentim-0.1.2-arm64.dmg.sha256)
+Apple Silicon 安装包采用 ad-hoc 签名，首次打开方式见官网的「安装与校验」。以下两个固定地址始终指向最新正式版。[下载 DMG](https://www.moclab.top/pentim/downloads/latest.dmg) · [SHA-256 校验文件](https://www.moclab.top/pentim/downloads/latest.dmg.sha256)
 
-推送与应用版本一致的标签（如 `v0.1.2`），或在 GitHub 的 Actions → Package macOS 选择 Run workflow，即可在 Apple Silicon 运行器上测试、打包和校验。完成后从该次运行的 Artifacts 下载 DMG 与 SHA-256 文件。官网发布时，将两份文件和对应下载页一起部署到 MocLab 官网仓库。
+### 发布新版
+
+1. 更新并提交 `package.json`、`src-tauri/tauri.conf.json` 和 Rust 包的版本号及锁文件。
+2. 在发布提交上创建同版本标签 `vX.Y.Z`，再执行 `git push origin vX.Y.Z`。
+3. GitHub Actions 会在 Apple Silicon 上测试、打包并校验。同一份 DMG、SHA-256 文件和版本清单全部上传后，正式版才会公开。官网的下载页和应用内「检查更新」自动读取最新正式版，旧版的固定下载地址继续有效。[查看打包进度](https://github.com/Zhong0118/Pentim/actions/workflows/package-macos.yml) · [正式版本](https://github.com/Zhong0118/Pentim/releases)
+
+手动运行 Package macOS 可获取测试用 Artifact。只有推送版本标签才会发布到官网。

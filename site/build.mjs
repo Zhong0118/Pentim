@@ -88,8 +88,9 @@ function renderCollection(group, families) {
     + '<span class="sr-only selection-status" role="status"></span>';
 }
 
-// Advance only once the corresponding installer is available on the public site.
-const publishedVersion = '0.1.2';
+// The hosted template is filled from the latest complete release at request time.
+const hosted = process.argv.includes('--release-template');
+const publishedVersion = hosted ? '{{publishedVersion}}' : JSON.parse(await read('../package.json')).version;
 const values = { publishedVersion, palette, css, script, brand, report, confirmation:photos['review-confirm'], variants:JSON.stringify(variants),
   documents:renderCollection('documents', documents), others:renderCollection('others', otherFiles) };
 const html = template.replaceAll(/\{\{([\w:]+)\}\}/g, (_, key) => {
@@ -98,5 +99,6 @@ const html = template.replaceAll(/\{\{([\w:]+)\}\}/g, (_, key) => {
   return values[key];
 });
 await mkdir(here('dist/'), {recursive:true});
-await writeFile(here('dist/index.html'), html);
-console.log('Built site/dist/index.html with ' + (files.length - documents.length - 1) + ' workbench captures');
+const output = hosted ? 'dist/release-template.html' : 'dist/index.html';
+await writeFile(here(output), html);
+console.log('Built site/' + output + ' with ' + (files.length - documents.length - 1) + ' workbench captures');
