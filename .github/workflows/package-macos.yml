@@ -1,0 +1,48 @@
+name: Package macOS
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apple-silicon:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Verify release version
+        id: release
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          [[ "$version" == "$(node -p "require('./package.json').version")" ]]
+          [[ "$GITHUB_REF_TYPE" != tag || "$GITHUB_REF_NAME" == "v$version" ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Install dependencies
+        run: |
+          npm install --global pnpm@12.5.1
+          pnpm install --frozen-lockfile
+          rustup default stable
+      - name: Run tests
+        run: |
+          pnpm test
+          cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: Build and verify the installer
+        run: |
+          pnpm tauri build --ci --bundles app,dmg --config '{"bundle":{"macOS":{"signingIdentity":"-"}}}'
+          bash scripts/package-mac-release.sh "$RUNNER_TEMP/pentim-release"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Pentim-${{ steps.release.outputs.version }}-arm64
+          path: ${{ runner.temp }}/pentim-release/
+          if-no-files-found: error
+          compression-level: 0

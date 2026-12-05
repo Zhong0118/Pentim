@@ -60,4 +60,6 @@ pnpm tauri build --bundles app,dmg
 
 打开「偏好设置 → 外观 → 检查更新」可查看当前安装版本与官网正式版。点击检查时，应用只读取官网公开的版本信息；发现新版后可打开官网下载页，自行下载安装。
 
-Pentim 0.1.1 的 Apple Silicon 安装包和 SHA-256 校验文件已在官网公开。此构建尚未做 Developer ID 签名和公证，首次打开方式见官网的「安装与校验」。[官网与 Mac 下载](https://www.moclab.top/pentim/) · [0.1.1 验收记录](./RELEASE_REVIEW.md#011-发布验收)
+Pentim 0.1.2 的 Apple Silicon 安装包与校验文件由官网分发。此版本采用 ad-hoc 签名，尚未做 Apple 公证。首次打开方式见官网的「安装与校验」。[下载 DMG](https://www.moclab.top/pentim/downloads/Pentim-0.1.2-arm64.dmg) · [SHA-256 校验文件](https://www.moclab.top/pentim/downloads/Pentim-0.1.2-arm64.dmg.sha256)
+
+推送与应用版本一致的标签（如 `v0.1.2`），或在 GitHub 的 Actions → Package macOS 选择 Run workflow，即可在 Apple Silicon 运行器上测试、打包和校验。完成后从该次运行的 Artifacts 下载 DMG 与 SHA-256 文件。官网发布时，将两份文件和对应下载页一起部署到 MocLab 官网仓库。

@@ -89,7 +89,7 @@ function renderCollection(group, families) {
 }
 
 // Advance only once the corresponding installer is available on the public site.
-const publishedVersion = '0.1.1';
+const publishedVersion = '0.1.2';
 const values = { publishedVersion, palette, css, script, brand, report, confirmation:photos['review-confirm'], variants:JSON.stringify(variants),
   documents:renderCollection('documents', documents), others:renderCollection('others', otherFiles) };
 const html = template.replaceAll(/\{\{([\w:]+)\}\}/g, (_, key) => {
