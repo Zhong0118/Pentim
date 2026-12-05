@@ -86,3 +86,9 @@ pnpm test:e2e
 官网分发的 Pentim 0.1.1 为 Apple Silicon 构建，应用标识为 `com.pentim.app`。只读挂载 DMG 后核对了版本、arm64 架构、应用程序目录快捷方式及可执行文件。磁盘校验和与包内应用的严格 ad-hoc 签名校验通过。此版本尚未做 Developer ID 签名和 Apple 公证。[官网下载与校验文件](https://www.moclab.top/pentim/)
 
 DMG 大小为 17,872,974 字节，SHA-256 为 `bf0698022487911eed4ffe8cc60318f0bb497fb35f07b1a33a8426449613a3b4`。
+
+## 0.1.2 发布验收
+
+2026-12-05，130 项前端单测与 16 项端到端测试通过。三版巡展样稿与同稿副本重新导出 14 份 HTML，37 项检查通过，覆盖 PDF 页码配对、Excel 同一订单的不同批次，以及换稿后的工作表和单元格定位。
+
+正式安装包内为 `com.pentim.app` 的 Pentim 0.1.2，架构为 arm64。只读挂载后通过应用签名完整性与磁盘映像校验。官网下载页、项目文章和工具目录已更新，从公网下载的 DMG 与正式构建逐字节相同。下载大小为 17,886,664 字节，SHA-256 为 `84c5eccb951fc8d703872ada7ded06f216ba4e5e494b80e7f4b43fcc0dd35650`。[官网安装包](https://www.moclab.top/pentim/downloads/Pentim-0.1.2-arm64.dmg) · [校验文件](https://www.moclab.top/pentim/downloads/Pentim-0.1.2-arm64.dmg.sha256)
