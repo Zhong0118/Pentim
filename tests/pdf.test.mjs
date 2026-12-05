@@ -14,6 +14,25 @@ async function compare(a, b) {
 const page = (...lines) => ({ lines });
 const pair = (left, right, kind, moved = false) => ({ left, right, kind, moved });
 
+test('PDF 外观按物理页核对，单页失败保留后续结果，取消后停止回传', async () => {
+  const { scanPdfVisuals } = await import('../src/lib/formats/pdfVisual.ts');
+  const files = await Promise.all(['a','b'].map(async id => {
+    const name = 'visual-' + id + '.pdf';
+    return new File([await readFile(new URL('./fixtures/' + name, import.meta.url))],name);
+  }));
+  const pairs = [1, 99, 2].map(i => ({key:String(i), left:i, right:i}));
+  const seen = new Map();
+  await scanPdfVisuals(...files,pairs,new AbortController().signal,(key,result) => seen.set(key,result));
+  assert.equal(seen.get('1').changedPixels,0);
+  assert.equal(seen.get('99'),'failed');
+  assert.equal(seen.get('2').diffPercent,10);
+  const controller = new AbortController(), visited = [];
+  await assert.rejects(scanPdfVisuals(...files,pairs,controller.signal,key => {
+    visited.push(key); controller.abort();
+  }),{name:'AbortError'});
+  assert.deepEqual(visited,['1']);
+});
+
 test('正文小图中的中英文和短数字参与比较，两图之间的徽标和纯图标页跳过 OCR', async () => {
   const progress = [];
   const [a, b] = await Promise.all([
@@ -112,6 +131,20 @@ test('无标题的修订页按正文线索和相邻页配对，整页重写可�
   const b = [page('新封面'), page('预计六月十五日交付报告'), page('附件')];
   assert.deepEqual(await compare(a, b), [pair(null, 0, 'added'), pair(0, 1, 'modified'), pair(1, 2, 'same')]);
   assert.deepEqual(await compare([page('旧稿')], [page('完全重写')]), [pair(0, 0, 'modified')]);
+});
+
+test('重复页眉和章节标题下按正文跨段配对，保留移章、增删页和页脚修改', async () => {
+  const chapter = (body, n) => page('巡展执行手册', '到站交接', body, '第 ' + n + ' 页');
+  const a = ['西埠书库卸车', '左右声道分轨录音并校对字幕', '休息廊放置杯架', '借用木台核对台账', '手工拓印工作台', '开馆前轮班演练'];
+  const b = ['西埠书库卸车', '雨棚检修使用后门', '休息廊放置杯架', '手工拓印工作台', '开馆前轮班演练', '左右声道分轨录音并复核字幕'];
+  const originals = a.map((s, i) => chapter(s, i + 1)), revisions = b.map((s, i) => chapter(s, i + 1));
+  const expected = [
+    pair(0, 0, 'same'), pair(null, 1, 'added'), pair(2, 2, 'same'), pair(3, null, 'removed'),
+    pair(4, 3, 'modified'), pair(5, 4, 'modified'), pair(1, 5, 'modified', true),
+  ];
+  assert.deepEqual(await compare(originals, revisions), expected);
+  const reverse = await compare(revisions, originals);
+  assert.ok(reverse.some(p => p.left === 5 && p.right === 1 && p.moved));
 });
 
 test('仅一侧有文字层时不将整页误报为正文增删，两侧缺少文字时也不能判定正文相同', async () => {

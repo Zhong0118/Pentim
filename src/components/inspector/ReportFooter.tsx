@@ -5,12 +5,12 @@ import type { Review } from '../../workspace/useReview';
 export function ReportFooter({ review }: { review: Review }) {
   return (
     <footer className="report-footer">
-      <button onClick={review.handleCopySummary}>
+      <button disabled={review.reportPending} onClick={review.handleCopySummary}>
         <Copy size={14} />
         复制摘要
       </button>
       <Menu.Root>
-        <Menu.Trigger>
+        <Menu.Trigger disabled={review.reportPending}>
           <Download size={14} />
           导出审阅报告
         </Menu.Trigger>

@@ -8,13 +8,13 @@ export function RedlineView({ comparison: c }: { comparison: Comparison }) {
   const sections = useMemo(
     () =>
       pdf
-        ? p.pages.map((page) => ({
+        ? p.textPages.map((page) => ({
             key: page.key,
             label: page.location,
             ...compileRedline(page.key, page.before, page.after, undefined, true),
           }))
         : [{ key: 'word', label: '', ...compileRedline('word', leftVer, rightVer, pairDiff ?? undefined) }],
-    [pdf, p.pages, leftVer, rightVer, pairDiff],
+    [pdf, p.textPages, leftVer, rightVer, pairDiff],
   );
   const paper = useRef<HTMLElement>(null);
   const key = pdf ? p.selected?.key : 'word',

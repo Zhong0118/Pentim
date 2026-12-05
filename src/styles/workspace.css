@@ -57,8 +57,8 @@
 .picker-item small, .picker-item strong { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .original-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); flex:1; min-height:0; background:var(--canvas-bg); }
 .original-side { min-width:0; min-height:0; overflow:auto; padding:12px; font-size:12px; }
-.original-pair[data-single-slide] { grid-template-columns:minmax(0,1fr); }
-.original-pair[data-single-slide] .original-side > div { max-width:960px; margin-inline:auto; }
+.original-pair[data-single-page], .pdf-sources[data-single] { grid-template-columns:minmax(0,1fr); }
+.original-pair[data-single-page] .original-side > div { max-width:960px; margin-inline:auto; }
 .single-slide-label { padding:6px 14px; border-bottom:1px solid var(--border-soft); color:var(--text-2); font-size:13px; font-weight:600; }
 .original-side + .original-side { border-left:1px solid var(--border); }
 .pdf-page { position:relative; }
@@ -144,7 +144,8 @@
 .sheet-grid td button, .sheet-grid th button { display:block; width:100%; text-align:left; }
 .sheet-grid [aria-current=true] { outline:1px solid var(--blue); outline-offset:2px; }
 .original-side button.pdf-mark { pointer-events:auto; cursor:pointer; padding:0; }
-.original-side .pdf-mark[aria-current=true] { outline:2px solid var(--blue); }
+.pdf-line-target { position:absolute; cursor:pointer; padding:0; border:0; background:transparent; }
+.original-side .pdf-mark[aria-current=true], .pdf-line-target[aria-current=true] > .pdf-mark { outline:2px solid var(--blue); }
 .pdf-sources { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); background:var(--surface-sub); border-top:1px solid var(--border); }
 .pdf-sources > div { display:flex; align-items:center; justify-content:space-between; gap:5px; padding:4px 10px; font-size:12px; color:var(--text-2); }
 .page-anchors { padding:0 14px 5px; }
@@ -166,7 +167,8 @@
 .review-sidebar > div:first-child { flex: 1; }
 .report-footer { margin-top: auto; flex-shrink: 0; justify-content: space-between; border: 1px solid var(--border); border-width: 1px 0 0 1px; padding: 8px 12px; font-size: 12px; }
 .report-footer button { gap: 5px; padding: 3px 4px; border-radius: 4px; color: var(--blue-ink); }
-.report-footer button:hover { background: var(--blue-tint); }
+.report-footer button:hover:enabled { background: var(--blue-tint); }
+.report-footer button:disabled { color:var(--text-3); }
 .redline-scroll { flex: 1; min-height: 0; overflow: auto; padding: 24px clamp(12px,3vw,36px); background: var(--canvas-bg); }
 .redline-paper { width: 100%; max-width: 760px; min-height: 100%; margin: 0 auto; padding: 30px clamp(18px,4vw,56px); background: var(--surface); box-shadow: var(--shadow-sm); color: var(--text); font-size: 15px; line-height: 1.85; }
 .redline-paper .redline-paragraph { margin: 0 0 .55em; min-height: 1.4em; white-space: pre-wrap; overflow-wrap: anywhere; }

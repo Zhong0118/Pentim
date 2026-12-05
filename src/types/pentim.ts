@@ -44,12 +44,13 @@ export interface DocumentVersion extends BodyStructure {
   path?: string;
   displayPath?: string;
   file?: File;
-  pdfLayout?: import('../lib/formats/pdfText').PageBox[][];
+  pdfLayout?: import('../lib/formats/pdfText').PdfLine[][];
 }
 
 export interface ImageStats {
   width: number;
   height: number;
+  changedPixels: number;
   diffPercent: number;
 }
 

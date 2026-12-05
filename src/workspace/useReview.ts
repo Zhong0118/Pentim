@@ -76,6 +76,7 @@ export function useReview(
     activatePreset,
     ...model,
     exportReport,
+    reportPending: comparison.pageComparison.visualPending > 0,
     marks,
     handleToggleMark,
     handleCopySummary,

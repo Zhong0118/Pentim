@@ -1,3 +1,4 @@
+import { comparePixels } from '../lib/comparison/pixels';
 import { MoveHorizontal } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { DocumentVersion, ImageCompareMode, ImageStats } from '../types/pentim';
@@ -6,7 +7,7 @@ interface ImageDiffViewProps {
   left: DocumentVersion;
   right: DocumentVersion;
   mode: ImageCompareMode;
-  onStats?: (stats: ImageStats) => void;
+  onStats?: (stats: ImageStats | null) => void;
 }
 
 export function ImageDiffView({ left, right, mode, onStats }: ImageDiffViewProps) {
@@ -15,68 +16,40 @@ export function ImageDiffView({ left, right, mode, onStats }: ImageDiffViewProps
   const stageRef = useRef<HTMLDivElement>(null);
   const diffCanvasRef = useRef<HTMLCanvasElement>(null);
 
+  const [geometry, setGeometry] = useState<{ width:number; height:number; a:HTMLImageElement; b:HTMLImageElement }>();
+  const pixelMode = mode === 'pixel';
   useEffect(() => {
     if (!left.dataUrl || !right.dataUrl) return;
-    let cancelled = false;
-    const imgA = new Image();
-    const imgB = new Image();
+    let live = true;
+    const a = new Image(), b = new Image();
+    a.src = left.dataUrl; b.src = right.dataUrl;
+    void Promise.all([a.decode(), b.decode()]).then(() => {
+      if (live) setGeometry({a, b, width:Math.max(a.naturalWidth,b.naturalWidth), height:Math.max(a.naturalHeight,b.naturalHeight)});
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [left.dataUrl, right.dataUrl]);
 
-    const compute = () => {
-      if (cancelled || !imgA.complete || !imgB.complete) return;
-      const w = Math.max(imgA.naturalWidth, imgB.naturalWidth, 1);
-      const h = Math.max(imgA.naturalHeight, imgB.naturalHeight, 1);
-      const cA = document.createElement('canvas');
-      const cB = document.createElement('canvas');
-      cA.width = cB.width = w;
-      cA.height = cB.height = h;
-      const ctxA = cA.getContext('2d');
-      const ctxB = cB.getContext('2d');
-      if (!ctxA || !ctxB) return;
-      ctxA.drawImage(imgA, 0, 0);
-      ctxB.drawImage(imgB, 0, 0);
-      const dA = ctxA.getImageData(0, 0, w, h).data;
-      const dB = ctxB.getImageData(0, 0, w, h).data;
-
-      let diffPixels = 0;
-      const out = ctxA.createImageData(w, h);
-      for (let i = 0; i < dA.length; i += 4) {
-        const delta =
-          Math.abs(dA[i] - dB[i]) +
-          Math.abs(dA[i + 1] - dB[i + 1]) +
-          Math.abs(dA[i + 2] - dB[i + 2]) +
-          Math.abs(dA[i + 3] - dB[i + 3]);
-        if (delta > 24) {
-          diffPixels++;
-          out.data[i] = 55;
-          out.data[i + 1] = 107;
-          out.data[i + 2] = 240;
-          out.data[i + 3] = 225;
-        } else {
-          out.data[i] = dB[i];
-          out.data[i + 1] = dB[i + 1];
-          out.data[i + 2] = dB[i + 2];
-          out.data[i + 3] = Math.round(dB[i + 3] * 0.28);
-        }
-      }
-
-      const diffPercent = Number(((diffPixels / (w * h)) * 100).toFixed(2));
-      onStats?.({ width: w, height: h, diffPercent });
-
-      if (diffCanvasRef.current) {
-        diffCanvasRef.current.width = w;
-        diffCanvasRef.current.height = h;
-        diffCanvasRef.current.getContext('2d')?.putImageData(out, 0, 0);
-      }
-    };
-
-    imgA.onload = compute;
-    imgB.onload = compute;
-    imgA.src = left.dataUrl;
-    imgB.src = right.dataUrl;
-    return () => {
-      cancelled = true;
-    };
-  }, [left.dataUrl, right.dataUrl, mode, onStats]);
+  const pair = geometry?.a.src === left.dataUrl && geometry?.b.src === right.dataUrl ? geometry : undefined;
+  useEffect(() => {
+    if (!pair) { onStats?.(null); return; }
+    function pixels(img:HTMLImageElement) {
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(img, 0, 0);
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      canvas.width = canvas.height = 0;
+      return data;
+    }
+    const output = pixelMode ? new ImageData(pair.width, pair.height) : undefined;
+    const stats = comparePixels(pixels(pair.a), pixels(pair.b), output);
+    const canvas = diffCanvasRef.current;
+    if (canvas && output) {
+      canvas.width = pair.width; canvas.height = pair.height;
+      canvas.getContext('2d')?.putImageData(output, 0, 0);
+    }
+    onStats?.(stats);
+  }, [pair, pixelMode, onStats]);
 
   const updatePointer = (clientX: number) => {
     const box = stageRef.current?.getBoundingClientRect();
@@ -113,6 +86,7 @@ export function ImageDiffView({ left, right, mode, onStats }: ImageDiffViewProps
       <div className="media-checker flex min-h-0 flex-1 items-center justify-center overflow-auto p-6">
         <canvas
           ref={diffCanvasRef}
+          hidden={!pair}
           className="max-h-[72vh] max-w-full rounded-[8px] border"
           style={{ borderColor: 'var(--border)', background: 'var(--surface-elev)' }}
         />
@@ -130,32 +104,29 @@ export function ImageDiffView({ left, right, mode, onStats }: ImageDiffViewProps
       onPointerUp={() => setDragging(false)}
       onPointerLeave={() => setDragging(false)}
     >
-      <div
+      {pair && <div
         ref={stageRef}
         onPointerDown={(e) => {
           setDragging(true);
           updatePointer(e.clientX);
         }}
-        className="relative max-h-[72vh] max-w-[780px] cursor-ew-resize overflow-hidden rounded-[10px] border"
+        className="relative cursor-ew-resize overflow-hidden rounded-[10px] border"
         style={{
+          width: `min(100%, 780px, ${pair.width}px, ${72 * pair.width / pair.height}vh)`,
+          aspectRatio: `${pair.width} / ${pair.height}`,
           borderColor: 'var(--border)',
           background: 'var(--surface-elev)',
           boxShadow: 'var(--shadow-sm)',
         }}
       >
-        <img
-          src={right.dataUrl}
-          alt={right.name}
-          draggable={false}
-          className="block max-h-[72vh] max-w-full object-contain"
-        />
-        <img
-          src={left.dataUrl}
-          alt={left.name}
-          draggable={false}
-          className="pointer-events-none absolute inset-0 h-full w-full object-contain"
-          style={{ clipPath: `inset(0 ${100 - splitPct}% 0 0)` }}
-        />
+        {[{version:right, image:pair.b}, {version:left, image:pair.a}].map(({version, image}, i) => (
+          <div key={i} className="pointer-events-none absolute inset-0" style={{
+            background:'var(--surface-elev)', clipPath:i ? `inset(0 ${100 - splitPct}% 0 0)` : undefined,
+          }}>
+            <img src={version.dataUrl} alt={version.name} draggable={false} className="block"
+              style={{width:100 * image.naturalWidth / pair.width + '%', height:100 * image.naturalHeight / pair.height + '%'}}/>
+          </div>
+        ))}
         <div
           className="pointer-events-none absolute top-0 bottom-0 z-10 w-[2px]"
           style={{ left: `${splitPct}%`, background: 'var(--blue)' }}
@@ -171,7 +142,7 @@ export function ImageDiffView({ left, right, mode, onStats }: ImageDiffViewProps
             <MoveHorizontal size={14} strokeWidth={1.75} />
           </div>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

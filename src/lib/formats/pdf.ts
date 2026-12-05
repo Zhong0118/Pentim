@@ -1,6 +1,6 @@
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { pdfStructure } from './pdfStructure.ts';
-import { pdfTextLines, type PageBox, type PdfCanvasFactory } from './pdfText.ts';
+import { pdfTextLines, type PdfLine, type PdfCanvasFactory } from './pdfText.ts';
 import { findPdfScan } from './pdfMixedPage.ts';
 import type { PageBody } from '../../types/pentim';
 import type { openPdfOcr } from './pdfOcr';
@@ -19,7 +19,7 @@ export async function openPdfFile(file: File) {
 }
 
 export async function readPdfPages(file: File, onProgress?: (message: string | null) => void,
-  onLayout?: (boxes: PageBox[]) => void, pageIndex?: number): Promise<PageBody[]> {
+  onLayout?: (boxes: PdfLine[]) => void, pageIndex?: number): Promise<PageBody[]> {
   const task = await openPdfFile(file);
   let ocr: ReturnType<typeof openPdfOcr> | undefined;
   try {
@@ -55,10 +55,10 @@ export async function readPdfPages(file: File, onProgress?: (message: string | n
         } else {
           ocr ??= (await import('./pdfOcr.ts')).openPdfOcr(factory, onProgress);
           const message = `正在识别「${file.name}」第 ${i} / ${pdf.numPages} 页`;
-          let layout:PageBox[] = [];
+          let layout:PdfLine[] = [];
           const body = await ocr.read(page, message, scan === 'full-page' ? undefined : scan, boxes => {layout=boxes; onLayout?.(boxes);});
           if (structure.paragraphs) {
-            const nativeIndex = new Map(native.map((box,n) => [box as PageBox,n]));
+            const nativeIndex = new Map(native.map((box,n) => [box,n]));
             layout.forEach((box,n) => {
               const i = nativeIndex.get(box);
               if (i === undefined) return;

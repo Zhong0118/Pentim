@@ -12,27 +12,28 @@ import type { DocumentVersion } from '../types/pentim';
 
 type Page = PageComparison['pages'][number];
 
-function PageBodyDiff({ page, original, versions, singleSide, sync, changedLinesOnly, pageDiff:diff, activeLineChange:activeChange, focusChange, focusNonce }: {
-  page:Page; original:boolean; singleSide?:'a'|'b'; sync:boolean; changedLinesOnly:boolean; versions:[DocumentVersion,DocumentVersion];
+function PageBodyDiff({ page, original, versions, singleSide, sync, changedLinesOnly, openInspector, pageDiff:diff, activeLineChange:activeChange, focusChange, focusNonce }: {
+  page:Page; original:boolean; singleSide?:'a'|'b'; sync:boolean; changedLinesOnly:boolean; versions:[DocumentVersion,DocumentVersion]; openInspector:()=>void;
 } & Pick<PageComparison,'pageDiff'|'activeLineChange'|'focusChange'|'focusNonce'>) {
   const left = {id:page.key+'/A',lines:page.before?.lines ?? []}, right = {id:page.key+'/B',lines:page.after?.lines ?? []};
   if (original) return <OriginalPair sync={sync} left={versions[0]} right={versions[1]} indices={[page.leftIndex,page.rightIndex]} diff={diff}
-    active={activeChange} nonce={focusNonce} onSelect={focusChange}/>;
+    active={activeChange} nonce={focusNonce} onSelect={index => { focusChange(index); openInspector(); }}/>;
   if (!diff) {
     return (
       <div className="min-h-0 flex-1 overflow-auto">
         <p className="border-b border-[var(--border-soft)] px-4 py-2 text-[12px] text-[var(--text-2)]">
           请核对原件，此组页面的正文无法完整对照。
         </p>
-        <div className="grid grid-cols-2 divide-x divide-[var(--border-soft)]">
+        <div className={singleSide ? 'grid' : 'grid grid-cols-2 divide-x divide-[var(--border-soft)]'}>
           {[page.before, page.after].map((side, i) => {
+            if (!side) return null;
             const area = side?.lines.length ? '扫描区域' : '此页';
             const note = side?.ocr === 'failed' ? area + ' OCR 识别失败'
               : side?.ocr === 'empty' ? area + '未识别到正文' : '';
             return (
               <div key={i} className="whitespace-pre-wrap break-words p-4 text-[13px]">
                 {note && <p className="mb-2 text-[var(--text-2)]">{note}</p>}
-                <span data-find={page.key+i}>{side ? side.lines.join('\n') || (!note && '此页无可提取文字') : '此版本无对应页'}</span>
+                <span data-find={page.key+i}>{side.lines.join('\n') || (!note && '此页无可提取文字')}</span>
               </div>
             );
           })}
@@ -52,10 +53,9 @@ function PageBodyDiff({ page, original, versions, singleSide, sync, changedLines
 }
 
 export function PageDiffView({ tools, textSync, changedLinesOnly, visiblePages, onlyChanged, setOnlyChanged, selected, select, sourceMode, versions, pdfRerun, ...focus }:
-  PageComparison & { tools:ReactNode; textSync:boolean; changedLinesOnly:boolean; pdfRerun: Comparison['pdfRerun']; sourceMode: Comparison['sourceMode']; versions: [DocumentVersion, DocumentVersion] }) {
+  PageComparison & { tools:ReactNode; textSync:boolean; changedLinesOnly:boolean; openInspector:()=>void; pdfRerun: Comparison['pdfRerun']; sourceMode: Comparison['sourceMode']; versions: [DocumentVersion, DocumentVersion] }) {
   const [sync,setSync]=useState(true);
-  const singleSide = selected && versions[0].family === 'presentation'
-    ? selected.leftIndex === null ? 'b' : selected.rightIndex === null ? 'a' : undefined : undefined;
+  const singleSide = selected?.leftIndex === null ? 'b' : selected?.rightIndex === null ? 'a' : undefined;
   return <>
     {singleSide && selected && <p className="single-slide-label">{singleSide === 'a'
       ? `删除页 · 仅在左侧版本的第 ${selected.leftIndex! + 1} 页出现`
@@ -64,8 +64,8 @@ export function PageDiffView({ tools, textSync, changedLinesOnly, visiblePages, 
       : sourceMode === 'pixels' && selected.leftIndex !== null && selected.rightIndex !== null
         ? <PagePixels key={selected.key} versions={versions} pages={[selected.leftIndex, selected.rightIndex]}/>
         : <PageBodyDiff singleSide={singleSide} changedLinesOnly={changedLinesOnly} sync={sourceMode==='body' ? textSync : sync} {...focus} key={sourceMode === 'body' ? selected.key : 'original'} page={selected} original={sourceMode !== 'body'} versions={versions}/>}
-    {versions[0].family==='pdf' && selected && <div className="pdf-sources">{[selected.before,selected.after].map((page,i)=>{
-      if(!page) return <span key={i}/>;
+    {versions[0].family==='pdf' && selected && <div className="pdf-sources" data-single={singleSide}>{[selected.before,selected.after].map((page,i)=>{
+      if(!page) return null;
       const physical=(i?selected.rightIndex:selected.leftIndex)!;
       const busy=pdfRerun.isBusy(versions[i],physical);
       return <div key={i}><span>{i?'B':'A'} · {pageSource(page)}</span>{page.ocr &&

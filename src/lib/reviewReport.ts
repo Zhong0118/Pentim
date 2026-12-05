@@ -2,6 +2,7 @@ import type { Comparison } from '../workspace/useComparison';
 import type { ReviewMark } from '../types/pentim';
 import { cellText, changeAddress } from './cellText.ts';
 import { computePairDiff } from './comparison/pairDiff.ts';
+import { pixelPercent } from './comparison/pixels.ts';
 import { sheetTextLines } from './comparison/workbook.ts';
 import { isPagedFormat, formatBytes } from './format.ts';
 import { viewLabels } from './preferences.ts';
@@ -41,13 +42,17 @@ export function compileReport(c: Comparison, marks: Record<string, ReviewMark>):
       }
   } else if (isPagedFormat(c.activeFamily)) {
     for (const page of c.pageComparison.changes) {
-      const prefix = page.location + ' · ' + page.status;
+      const pixels = typeof page.visual === 'object' && page.visual.changedPixels > 0 ? pixelPercent(page.visual) : '';
+      const prefix = page.location + ' · ' + page.status + (pixels && !page.visualChange ? ' · 像素差异 ' + pixels : '');
       const a = page.before?.lines ?? [],
         b = page.after?.lines ?? [];
       const changes = page.missingText
         ? []
         : computePairDiff({ id: 'A', lines: a }, { id: 'B', lines: b },c.pageComparison.options).changes;
-      if (!changes.length)
+      if (!changes.length && page.visualChange && !page.missingText)
+        add(page.key, prefix, left!.name + ' · 第 ' + (page.leftIndex! + 1) + ' 页',
+          right!.name + ' · 第 ' + (page.rightIndex! + 1) + ' 页，' + pixels + ' 的像素不同');
+      else if (!changes.length)
         add(page.key, prefix + (page.missingText ? ' · 缺少文字，请核对原件' : ''), a.join('\n'), b.join('\n'));
       for (const ch of changes) add(page.key, prefix + ' · ' + ch.lineLabel, ch.leftText, ch.rightText);
     }

@@ -1,6 +1,6 @@
 import { useRef, useState, type RefObject } from 'react';
 import type { DocumentVersion, PageBody } from '../types/pentim';
-import type { PageBox } from '../lib/formats/pdfText';
+import type { PdfLine } from '../lib/formats/pdfText';
 
 export function pageSource(page: PageBody) {
   if (!page.ocr) return page.lines.length ? '原生文字层' : '空白页';
@@ -23,7 +23,7 @@ export function usePdfRerun(
     setBusy([...jobs.current]);
     try {
       const { readPdfPages } = await import('../lib/formats/pdf');
-      let boxes: PageBox[] = [];
+      let boxes: PdfLine[] = [];
       const [page] = await readPdfPages(
         v.file,
         undefined,

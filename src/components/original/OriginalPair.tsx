@@ -4,6 +4,7 @@ import type { DocumentVersion, InlineSegment, PairDiffResult } from '../../types
 import { PdfCanvas } from './PdfCanvas';
 import { SlideCanvas } from './SlideCanvas';
 import { WordPage } from './WordPage';
+import { pdfChangedFragments } from './pdfMarks';
 import { pairedWordParagraphs, correspondingScroll, type WordLines } from './wordLayout';
 
 interface Props {
@@ -39,16 +40,22 @@ export function OriginalPair({ left, right, indices, diff, active, nonce, onSele
   }, [diff]);
   const leftPage = indices ? indices[0] : 0,
     rightPage = indices ? indices[1] : 0;
-  const boxes = useMemo(
-    () =>
-      [left, right].map((v, i) => {
-        const page = i ? rightPage : leftPage;
-        return page === null
-          ? []
-          : v.pdfLayout?.[page]?.flatMap((b, line) => (anchors[i].marked.has(line) ? [{ ...b, line }] : []));
-      }),
-    [left, right, leftPage, rightPage, anchors],
-  );
+  const boxes = useMemo(() => {
+    let ctx: CanvasRenderingContext2D | null = null;
+    const measure = (text:string, font = 'sans-serif') => {
+      ctx ??= document.createElement('canvas').getContext('2d')!;
+      ctx.font = '100px ' + font;
+      return ctx.measureText(text).width;
+    };
+    return [left, right].map((v, i) => {
+      const page = i ? rightPage : leftPage;
+      return page === null ? [] : v.pdfLayout?.[page]?.flatMap((b, line) => {
+        if (!anchors[i].marked.has(line)) return [];
+        const edits = anchors[i].edits.get(line);
+        return [{ ...b, line, fragments:edits && pdfChangedFragments(b, edits, measure) }];
+      });
+    });
+  }, [left, right, leftPage, rightPage, anchors]);
   useLayoutEffect(() => {
     driver.current = null;
   }, [active, nonce, diff]);
@@ -73,14 +80,14 @@ export function OriginalPair({ left, right, indices, diff, active, nonce, onSele
     if (width > 0) target.scrollLeft = (source.scrollLeft / width) * (target.scrollWidth - target.clientWidth);
     if (word) expected.current.set(target, { top: target.scrollTop, left: target.scrollLeft });
   }
-  const singleSlide = left.family === 'presentation' && indices?.includes(null);
+  const singlePage = indices?.includes(null);
   return (
     <>
-      <div className="original-pair" data-single-slide={singleSlide || undefined} ref={root}>
+      <div className="original-pair" data-single-page={singlePage || undefined} ref={root}>
         {[left, right].map((v, i) => {
           const page = indices ? indices[i] : 0,
             side = i ? 'after' : 'before';
-          if (singleSlide && page === null) return null;
+          if (page === null) return null;
           const { map, marked } = anchors[i];
           const pos = active === undefined ? undefined : diff?.changes[active]?.rows[0];
           const field = i ? 'rightIdx' : 'leftIdx';
@@ -117,7 +124,7 @@ export function OriginalPair({ left, right, indices, diff, active, nonce, onSele
               onTouchStartCapture={drive}
               onScroll={(e) => scroll(i, e.currentTarget)}
             >
-              {page === null || !v.file ? (
+              {!v.file ? (
                 <p>此版本无对应页</p>
               ) : v.family === 'pdf' ? (
                 <PdfCanvas

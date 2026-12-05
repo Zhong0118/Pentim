@@ -87,6 +87,51 @@ test('一次插入多行时仍能对齐后续原行', async () => {
   assert.ok(sheet.rows.every(row => !row.moved));
 });
 
+test('序号随行重排时按业务编号配回金额，按地址模式仍按原行比较', async () => {
+  const header = ['序号', '编号', '金额'];
+  const a = await book([['报价', [header, [1,'K-01',100], [2,'K-02',200], [3,'K-03',300]]]]);
+  const b = await book([['报价', [header, [1,'K-03',310], [2,'K-01',100], [3,'K-02',200]]]]);
+  const [aligned] = compare(a, b);
+  assert.deepEqual(aligned.changes.filter(c => c.after?.column === 2).map(addressPair), [['C4', 'C2']]);
+  assert.equal(aligned.changes.some(c => c.after?.column === 1), false);
+  assert.deepEqual(aligned.rows.filter(r => r.moved).map(r => [r.fromRow, r.toRow]), [[4, 2]]);
+  const [absolute] = compareWorkbooks(a.sheets, b.sheets, true);
+  assert.ok(absolute.changes.some(c => c.before?.address === 'B2' && c.after?.address === 'B2'));
+});
+
+test('有多列编号时使用两稿都能唯一识别项目的列', async () => {
+  const header = ['序号', '部门编号', '物料编码', '件数'];
+  const a = await book([['清单', [header, [1,'X','SKU-1',10],[2,'X','SKU-2',20]]]]);
+  const b = await book([['清单', [header, [1,'X','SKU-2',25],[2,'X','SKU-1',10]]]]);
+  const [sheet] = compare(a,b);
+  assert.deepEqual(sheet.changes.filter(c => c.after?.column >= 2).map(addressPair), [['D3','D2']]);
+});
+
+test('重复订单按匹配表头中的批次认行，调序和原位改量均只报告实际改动', async () => {
+  const header = ['订单编号', '批次', '件数', '封签'];
+  const morning = ['RC-0172', '晨班', 24, '封签甲'];
+  const noon = ['RC-0172', '午班', 32, '封签乙'];
+  const a = await book([['收货', [header, morning, noon]]]);
+  for (const swapped of [true, false]) {
+    const revised = [noon[0], noon[1], 35, noon[3]];
+    const b = await book([['收货', [header, ...(swapped ? [revised, morning] : [morning, revised])]
+      .map(([id, batch, qty, seal]) => [seal, qty, id, batch])]]);
+    const [sheet] = compare(a, b);
+    assert.deepEqual(sheet.changes.map(c => [...addressPair(c), c.before.value, c.after.value]),
+      [['C3', swapped ? 'B2' : 'B3', '32', '35']]);
+    assert.equal(sheet.rows.filter(r => r.moved).length, swapped ? 1 : 0);
+    const [absolute] = compareWorkbooks(a.sheets, b.sheets, true);
+    assert.ok(absolute.rows.every(r => r.fromRow === r.toRow && !r.moved));
+  }
+});
+
+test('同一订单没有可区分的批次资料时按顺序核对件数', async () => {
+  const load = values => book([['收货', [['订单编号', '批次', '件数'], ...values.map(n => ['RC', '统收', n])]]]);
+  const [sheet] = compare(await load([24, 32]), await load([32, 24]));
+  assert.deepEqual(sheet.changes.map(addressPair), [['C2', 'C2'], ['C3', 'C3']]);
+  assert.equal(sheet.shiftedRows, 0);
+});
+
 test('插删行产生的位移保留在统计中，只有打乱相对顺序的配对行标记为移动', async () => {
   const original = ['A', 'B', 'C', 'D', 'E'];
   const load = ids => readBrowserFile(new File([['ID,名称', ...ids.map(id => id + ',项目' + id)].join('\n')], '项目.csv'));

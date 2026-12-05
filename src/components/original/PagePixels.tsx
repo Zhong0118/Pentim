@@ -1,3 +1,4 @@
+import { pixelPercent } from '../../lib/comparison/pixels';
 import { useCallback, useState } from 'react';
 import type { DocumentVersion, ImageStats } from '../../types/pentim';
 import { ImageDiffView } from '../ImageDiffView';
@@ -14,6 +15,6 @@ export function PagePixels({ versions, pages }: { versions: [DocumentVersion,Doc
     return <View key={v.id} file={v.file!} page={pages[i]} onBitmap={i ? setRight : setLeft} onFailure={onFailure}/>;
   })}</div>{failed ? <p className="p-4 text-sm">无法绘制此页，请打开原件核对</p> : left && right ? <>
     <ImageDiffView left={{...versions[0], dataUrl:left}} right={{...versions[1], dataUrl:right}} mode="pixel" onStats={setStats}/>
-    <div className="px-4 py-1 text-[12px] text-[var(--text-2)]">{stats ? `本组页面有 ${stats.diffPercent}% 的像素不同` : '正在比较页面像素…'}</div>
+    <div className="px-4 py-1 text-[12px] text-[var(--text-2)]">{stats ? `本组页面有 ${pixelPercent(stats)} 的像素不同` : '正在比较页面像素…'}</div>
   </> : <p className="p-4 text-[12px]">正在绘制原页…</p>}</>;
 }

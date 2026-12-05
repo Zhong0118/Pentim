@@ -1,5 +1,5 @@
 import { diffArrays } from 'diff';
-import { slideContent, matchRelatedSlides } from './slideContent.ts';
+import { slideContent, matchRelatedPages } from './slideContent.ts';
 import { matchPdfPageGaps } from './pdfPageGaps.ts';
 import type { PageBody } from '../../types/pentim';
 
@@ -57,21 +57,24 @@ export function comparePages(
     const text = s.lines.join('').replace(/[\s\p{P}]/gu, '');
     return text ? JSON.stringify([text, s.imageKey]) : undefined;
   });
-  if (family === 'pdf') {
-    matchBy(s => s.bodyTitle);
-    matchBy(s => s.lines.find(line => line.trim())?.trim());
-    matchBy(s => s.lines.length > 1 ? JSON.stringify(s.lines.slice(1)) : undefined);
-    matchPdfPageGaps(left, right, leftToRight, rightToLeft);
-  } else {
-    const titles = new Map<PageBody, string | undefined>(), words = new Map<PageBody, string[]>();
-    for (const deck of [left, right]) slideContent(deck).forEach((features, i) => {
-      titles.set(deck[i], features.title);
-      words.set(deck[i], features.lines);
-    });
-    // Re-exports may reuse the same page number for an unrelated slide.
-    matchBy(s => titles.get(s), true, true);
-    matchRelatedSlides(left, right, leftToRight, rightToLeft, words);
-  }
+  const titles = new Map<PageBody, string | undefined>(), words = new Map<PageBody, string[]>();
+  for (const deck of [left, right]) slideContent(deck).forEach((features, i) => {
+    const page = deck[i];
+    if (family === 'pdf') {
+      // Repeated lines were removed across the whole document. A printed folio
+      // distinguishes physical positions, but cannot identify a moved chapter.
+      const footer = page.lines.at(-1)?.trim();
+      const lines = features.lines.filter(line => line !== footer || !/^(?:(?:第\s*)?\d+\s*页?|page\s+\d+)$/iu.test(line));
+      titles.set(page, page.bodyTitle && lines.includes(page.bodyTitle) ? page.bodyTitle : lines[0]);
+      words.set(page, lines);
+    } else {
+      titles.set(page, features.title);
+      words.set(page, features.lines);
+    }
+  });
+  matchBy(s => titles.get(s), true, true);
+  matchRelatedPages(left, right, leftToRight, rightToLeft, words);
+  if (family === 'pdf') matchPdfPageGaps(left, right, leftToRight, rightToLeft);
 
   const originalOrder = [...leftToRight.keys()].sort((a, b) => a - b);
   const revisedOrder = right.flatMap((_, index) => {

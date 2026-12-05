@@ -87,7 +87,7 @@ export function useComparison(showToast: (message: string) => void, defaults: De
   const rightVer = versions.find((v) => v.id === rightId) ?? versions[1];
 
   const textOptions = activeFamily === 'text' || activeFamily === 'table' || sourceMode === 'body' ? options : undefined;
-  const pageComparison = usePageComparison(leftVer, rightVer, textOptions);
+  const pageComparison = usePageComparison(view === 'compare' ? leftVer : undefined, rightVer, textOptions);
 
   const workbook = useWorkbookComparison(leftVer, rightVer, byAddress, options);
   const plainSheet = activeFamily === 'table' && textMode === 'uni' ? workbook.sheet : undefined;

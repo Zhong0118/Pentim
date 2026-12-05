@@ -17,6 +17,21 @@ function occurrences(keys: string[]) {
   return counts;
 }
 
+function columnKeys(rows: SheetRow[], column: number, valueOnly: boolean) {
+  return rows.map(row => {
+    const cell = row.cells.find(c => c.column === column);
+    return cell?.value.trim() ? JSON.stringify(valueOnly ? cell.value : [cell.type, cell.value]) : '';
+  });
+}
+
+export function sharedUniqueKeys(before: SheetRow[], after: SheetRow[], left: number, right: number, valueOnly: boolean) {
+  const a = occurrences(columnKeys(before, left, valueOnly));
+  const b = occurrences(columnKeys(after, right, valueOnly));
+  let total = 0;
+  for (const [key, n] of a) if (key && n === 1 && b.get(key) === 1) total++;
+  return total;
+}
+
 function* matchingRows(left: string[], right: string[]): Generator<[number, number]> {
   // Use jsdiff for repeats, bounding its search when two sheets differ widely.
   const parts = diffArrays(left, right, { maxEditLength: 512 });
@@ -90,37 +105,69 @@ export function alignSheetRows(before: SheetRow[], after: SheetRow[]): RowPair[]
   return result;
 }
 
-// A shared key column permits arbitrary reordering. Duplicate or empty keys use
-// the existing sequence alignment rather than guessing which occurrence moved.
+// Use descriptive values unique within this order on both sides. Quantities
+// can change or trade places and aren't evidence of batch identity.
+function batchRows(before: SheetRow[], after: SheetRow[], columns: Map<number, number>): RowPair[] {
+  function uniqueValues(rows: SheetRow[], side: Map<number, number>) {
+    const values = new Map<string, SheetRow | null>();
+    for (const row of rows) for (const cell of row.cells) {
+      const column = side.get(cell.column);
+      if (column === undefined || cell.type !== 'text' || !cell.value.trim() || Number.isFinite(Number(cell.value))) continue;
+      const key = JSON.stringify([column, cell.value]);
+      values.set(key, values.has(key) ? null : row);
+    }
+    return values;
+  }
+  const a = uniqueValues(before, new Map([...columns.values()].map(i => [i, i])));
+  const b = uniqueValues(after, columns);
+  const peers = new Map<SheetRow, SheetRow | null>();
+  function suggest(row: SheetRow, peer: SheetRow) {
+    if (!peers.has(row)) peers.set(row, peer);
+    else if (peers.get(row) !== peer) peers.set(row, null);
+  }
+  for (const [key, prev] of a) {
+    const next = b.get(key);
+    if (prev && next) { suggest(prev, next); suggest(next, prev); }
+  }
+  const paired = new Set<SheetRow>(), pairs: RowPair[] = [];
+  for (const prev of before) {
+    const next = peers.get(prev);
+    if (next && peers.get(next) === prev) {
+      pairs.push({ before: prev, after: next });
+      paired.add(prev);
+      paired.add(next);
+    }
+  }
+  return pairs.concat(alignSheetRows(before.filter(row => !paired.has(row)), after.filter(row => !paired.has(row))));
+}
+
 export function alignKeyedRows(
   before: SheetRow[],
   after: SheetRow[],
   leftColumn: number,
   rightColumn: number,
+  matchedColumns: Map<number, number>,
   valueOnly = false,
 ): RowPair[] {
-  function keys(rows: SheetRow[], column: number) {
-    return rows.map((row) => {
-      const cell = row.cells.find((c) => c.column === column);
-      return cell?.value.trim() ? JSON.stringify(valueOnly ? cell.value : [cell.type, cell.value]) : '';
+  function groups(rows: SheetRow[], column: number) {
+    const groups = new Map<string, SheetRow[]>();
+    columnKeys(rows, column, valueOnly).forEach((key, i) => {
+      const group = groups.get(key);
+      if (group) group.push(rows[i]);
+      else groups.set(key, [rows[i]]);
     });
+    return groups;
   }
-  const a = keys(before, leftColumn),
-    b = keys(after, rightColumn);
-  const countsA = occurrences(a),
-    countsB = occurrences(b);
-  const ambiguous = (key: string) => !key || (countsA.get(key) ?? 0) > 1 || (countsB.get(key) ?? 0) > 1;
-  const original = new Map(a.map((key, i) => [key, before[i]]));
+  const originals = groups(before, leftColumn);
   const sourceFor = new Map<SheetRow, SheetRow>();
-  b.forEach((key, i) => {
-    const row = original.get(key);
-    if (!ambiguous(key) && row) sourceFor.set(after[i], row);
-  });
-  for (const pair of alignSheetRows(
-    before.filter((_, i) => ambiguous(a[i])),
-    after.filter((_, i) => ambiguous(b[i])),
-  )) {
-    if (pair.before && pair.after) sourceFor.set(pair.after, pair.before);
+  for (const [key, revised] of groups(after, rightColumn)) {
+    const original = originals.get(key);
+    if (!original) continue;
+    if (key && original.length === 1 && revised.length === 1) sourceFor.set(revised[0], original[0]);
+    else {
+      const pairs = key ? batchRows(original, revised, matchedColumns) : alignSheetRows(original, revised);
+      for (const pair of pairs) if (pair.before && pair.after) sourceFor.set(pair.after, pair.before);
+    }
   }
   const surviving = new Set(sourceFor.values());
   const removedBefore = new Map<SheetRow, SheetRow[]>();

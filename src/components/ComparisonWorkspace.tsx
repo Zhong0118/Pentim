@@ -114,7 +114,7 @@ export function ComparisonWorkspace({ comparison, review, inspectorOpen, openIns
                 marks={review.marks}
               />
             ) : isPagedFormat(activeFamily) && leftVer && rightVer ? (
-              <PageDiffView textSync={comparison.syncScroll} changedLinesOnly={comparison.changedLinesOnly}
+              <PageDiffView openInspector={openInspector} textSync={comparison.syncScroll} changedLinesOnly={comparison.changedLinesOnly}
                 tools={tools}
                 {...comparison.pageComparison}
                 versions={[leftVer, rightVer]}

@@ -1,3 +1,4 @@
+import { pixelPercent } from '../../lib/comparison/pixels';
 import type { ImageStats } from '../../types/pentim';
 
 export function ImageInspector({ imageStats }: { imageStats: ImageStats | null }) {
@@ -37,7 +38,7 @@ export function ImageInspector({ imageStats }: { imageStats: ImageStats | null }
             className="mt-0.5 text-[13px] font-semibold tabular-nums"
             style={{ fontFamily: 'var(--mono)' }}
           >
-            {imageStats ? `${imageStats.diffPercent}%` : '—'}
+            {imageStats ? pixelPercent(imageStats) : '—'}
           </div>
         </div>
       </div>

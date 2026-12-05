@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist/types/src/display/api';
 import type { PageBox } from '../../lib/formats/pdfText';
 import { LineTargets, type LineBox, type LineFocus } from './LineTargets';
+import { pdfRenderViewport } from '../../lib/formats/pdfVisual';
 
 interface Props extends LineFocus { file: File; page: number; width?: number; boxes?: LineBox[]; contextBox?: PageBox; side?: 'before' | 'after'; onBitmap?: (url: string) => void; onFailure?: () => void }
 export function PdfCanvas({ file, page, width = 1250, boxes, contextBox, side, onBitmap, onFailure, active, nonce, selectLine }: Props) {
@@ -32,8 +33,7 @@ export function PdfCanvas({ file, page, width = 1250, boxes, contextBox, side, o
     void (async () => {
       const pdfPage = await pdf.getPage(page + 1);
       if (!live) return;
-      const base = pdfPage.getViewport({ scale: 1 });
-      const viewport = pdfPage.getViewport({ scale: Math.min(onBitmap ? 1.5 : width / base.width, 3000 / base.height, 3000 / base.width) });
+      const viewport = pdfRenderViewport(pdfPage, onBitmap ? undefined : width);
       const canvas = document.createElement('canvas');
       canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
       canvas.setAttribute('aria-label', '原件第 ' + (page + 1) + ' 页');

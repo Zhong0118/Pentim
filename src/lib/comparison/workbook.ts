@@ -1,6 +1,6 @@
 import { comparable, type DiffOptions } from './options.ts';
 import type { SheetCell, SheetRow, WorkbookSheet } from '../../types/workbook';
-import { alignKeyedRows, alignSheetRows } from './sheetRows.ts';
+import { alignKeyedRows, alignSheetRows, sharedUniqueKeys } from './sheetRows.ts';
 import { buildInlineDiff } from './pairDiff.ts';
 import type { InlineSegment } from '../../types/pentim';
 
@@ -63,7 +63,7 @@ function headerNames(row?: SheetRow) {
   return names;
 }
 
-function sheetColumns(before: SheetRow[], after: SheetRow[], byAddress: boolean) {
+function sheetColumns(before: SheetRow[], after: SheetRow[], byAddress: boolean, valueOnly: boolean) {
   const left = columnIndexes(before),
     right = columnIndexes(after);
   const namesA = headerNames(before[0]),
@@ -78,13 +78,21 @@ function sheetColumns(before: SheetRow[], after: SheetRow[], byAddress: boolean)
         used.add(a);
       }
     }
-  const first =
-    before[0]?.cells.find((c) => /^(id|编号|序号|编码)$/iu.test(c.value.trim()) && namesB.has(c.value.trim()))
-      ?.column ?? before[0]?.cells[0]?.column;
-  const key = Array.from(matched).find(([, a]) => a === first);
+  const labels = new Map(after[0]?.cells.map((c) => [c.column, c.value]));
+  const pairs = [...matched];
+  const ids = pairs.filter(([b]) => /(?:^id$|编号$|编码$)/iu.test(labels.get(b)!.trim()));
+  let key = ids[0] ?? pairs.find(([b]) => labels.get(b)!.trim() === '序号')
+    ?? pairs.find(([, a]) => a === before[0]?.cells[0]?.column);
+  if (ids.length > 1) {
+    const rowsA = before.slice(1), rowsB = after.slice(1);
+    let best = -1;
+    for (const pair of ids) {
+      const score = sharedUniqueKeys(rowsA, rowsB, pair[1], pair[0], valueOnly);
+      if (score > best) { best = score; key = pair; }
+    }
+  }
   const header = matched.size > 0;
   const leftSet = new Set(left);
-  const labels = new Map(after[0]?.cells.map((c) => [c.column, c.value]));
   const oldLabels = new Map(before[0]?.cells.map((c) => [c.column, c.value]));
   const columns: GridColumn[] = right.map((b) => {
     const a = matched.get(b) ?? (!used.has(b) && leftSet.has(b) ? b : undefined);
@@ -94,7 +102,7 @@ function sheetColumns(before: SheetRow[], after: SheetRow[], byAddress: boolean)
   for (const a of left)
     if (!used.has(a)) columns.push({ before: a, label: (header && oldLabels.get(a)) || columnLetter(a) });
   if (!header) columns.sort((x, y) => (x.after ?? x.before!) - (y.after ?? y.before!));
-  return { columns, key, header };
+  return { columns, key, header, matched };
 }
 
 function rowsByNumber(before: SheetRow[], after: SheetRow[]) {
@@ -150,17 +158,17 @@ function compareSheet(before?: WorkbookSheet, after?: WorkbookSheet, byAddress =
     });
   }
   const na = normalized(a), nb = normalized(b);
-  const { columns, key, header } = sheetColumns(na, nb, byAddress);
+  const mixedCellTypes = !!before?.sourceLines !== !!after?.sourceLines;
+  const { columns, key, header, matched } = sheetColumns(na, nb, byAddress, mixedCellTypes);
   if (header && (na !== a || nb !== b)) {
     const labelsA = new Map(a[0]?.cells.map(c => [c.column,c.value]));
     const labelsB = new Map(b[0]?.cells.map(c => [c.column,c.value]));
     for (const col of columns) col.label = labelsB.get(col.after!) || labelsA.get(col.before!) || col.label;
   }
-  const mixedCellTypes = !!before?.sourceLines !== !!after?.sourceLines;
   const aligned = byAddress
     ? rowsByNumber(na, nb)
     : key
-      ? [{ before: na[0], after: nb[0] }, ...alignKeyedRows(na.slice(1), nb.slice(1), key[1], key[0], mixedCellTypes)]
+      ? [{ before: na[0], after: nb[0] }, ...alignKeyedRows(na.slice(1), nb.slice(1), key[1], key[0], matched, mixedCellTypes)]
       : alignSheetRows(na, nb);
   const pairs = originals.size ? aligned.map(p => ({
     before:p.before && originals.get(p.before), after:p.after && originals.get(p.after),

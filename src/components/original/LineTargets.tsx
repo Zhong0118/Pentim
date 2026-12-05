@@ -9,6 +9,7 @@ export interface LineFocus {
 }
 export interface LineBox extends PageBox {
   line: number;
+  fragments?: PageBox[];
 }
 export function LineTargets({
   boxes,
@@ -42,7 +43,7 @@ export function LineTargets({
             key={i}
             type="button"
             ref={b.line === active ? current : undefined}
-            className="pdf-mark"
+            className={b.fragments ? 'pdf-line-target' : 'pdf-mark'}
             data-side={side}
             aria-current={b.line === active || undefined}
             aria-label={`${side === 'before' ? '原文' : '修订'}第 ${b.line + 1} 行改动`}
@@ -53,7 +54,14 @@ export function LineTargets({
               width: 100 * (b.right - b.left) + '%',
               height: 100 * (b.bottom - b.top) + '%',
             }}
-          />
+          >
+            {b.fragments?.map((part, j) => <span key={j} className="pdf-mark" data-side={side} aria-hidden style={{
+              left:100 * (part.left - b.left) / (b.right - b.left) + '%',
+              top:100 * (part.top - b.top) / (b.bottom - b.top) + '%',
+              width:100 * (part.right - part.left) / (b.right - b.left) + '%',
+              height:100 * (part.bottom - part.top) / (b.bottom - b.top) + '%',
+            }}/>)}
+          </button>
         ))}
     </>
   );

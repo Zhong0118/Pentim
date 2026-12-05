@@ -42,7 +42,7 @@ function cleanLine(text: string) {
   return text.trim().replace(/(\p{Script=Han})[ \t]+(?=\p{Script=Han})/gu, '$1');
 }
 
-async function recognizePage(worker: Worker, page: PDFPageProxy, factory: PdfCanvasFactory, mixed?: MixedScan, onLayout?: (lines: PageBox[]) => void): Promise<PageBody> {
+async function recognizePage(worker: Worker, page: PDFPageProxy, factory: PdfCanvasFactory, mixed?: MixedScan, onLayout?: (lines: PdfLine[]) => void): Promise<PageBody> {
   const { width, height } = page.getViewport({ scale: 1 });
   // Aim for 300 dpi and bound peak canvas memory for oversized pages.
   const scale = Math.min(300 / 72, 4000 / Math.max(width, height), Math.sqrt(8_000_000 / (width * height)));
@@ -85,8 +85,20 @@ async function recognizePage(worker: Worker, page: PDFPageProxy, factory: PdfCan
         if (!text) continue;
         if (area?.single === 'inline' && (!/^[\p{L}\p{N}]$/u.test(text) || line.confidence < 65)) continue;
         if (area?.single === 'isolated' && (!/^[\p{N}\p{Script=Han}]$/u.test(text) || line.confidence < 80)) continue;
-        scans.push({ text, left: (x + line.bbox.x0) / viewport.width, right: (x + line.bbox.x1) / viewport.width,
-          top: (y + line.bbox.y0) / viewport.height, bottom: (y + line.bbox.y1) / viewport.height });
+        const bounds = (box: typeof line.bbox): PageBox => ({
+          left:(x + box.x0) / viewport.width, right:(x + box.x1) / viewport.width,
+          top:(y + box.y0) / viewport.height, bottom:(y + box.y1) / viewport.height,
+        });
+        let offset = 0;
+        const runs = line.words.flatMap(word => {
+          const token = cleanLine(word.text);
+          const start = text.indexOf(token, offset);
+          if (!token || start < 0) return [];
+          offset = start + token.length;
+          const box = bounds(word.bbox);
+          return [{...box, start, text:token, dx:box.right-box.left, dy:0}];
+        });
+        scans.push({ text, ...bounds(line.bbox), runs });
       }
     };
     if (singles.length) {
@@ -116,7 +128,7 @@ let queue = Promise.resolve();
 export function openPdfOcr(factory: PdfCanvasFactory, onProgress?: (message: string | null) => void) {
   readers++;
   return {
-    read(page: PDFPageProxy, message: string, mixed?: MixedScan, onLayout?: (lines: PageBox[]) => void): Promise<PageBody> {
+    read(page: PDFPageProxy, message: string, mixed?: MixedScan, onLayout?: (lines: PdfLine[]) => void): Promise<PageBody> {
       const result = queue.then(async (): Promise<PageBody> => {
         onProgress?.(message);
         try {

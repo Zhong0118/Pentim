@@ -19,7 +19,7 @@ function rank(items: Map<number, Rank>, i: number, candidate: number, score: num
 }
 
 // Common template text carries no identity. Only accept a close match that is unambiguous in both decks.
-export function matchRelatedSlides(left: PageBody[], right: PageBody[], a: Map<number, number>, b: Map<number, number>,
+export function matchRelatedPages(left: PageBody[], right: PageBody[], a: Map<number, number>, b: Map<number, number>,
   words: Map<PageBody, string[]>) {
   function grams(page: PageBody) {
     const result = new Set<string>();

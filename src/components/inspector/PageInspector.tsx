@@ -20,25 +20,31 @@ export function PageInspector({ comparison, review }: PageInspectorProps) {
   useEffect(() => {
     const target = list.current?.querySelector('.page-anchors [aria-current=true]') ?? list.current?.querySelector('[aria-current=true]');
     target?.scrollIntoView({block:'nearest'});
-  }, [selected, activeLineChange]);
+  }, [selected?.key, activeLineChange, comparison.focusNonce]);
   const needsCheck = changes.filter(page => page.missingText).length;
+  const visualFailed = changes.filter(page => page.visual === 'failed').length;
   const changed = changes.filter(page => page.changed).length;
   return (
     <div className="flex min-h-0 flex-col border-l border-[var(--border)] bg-[var(--sidebar)]">
       <div className="border-b border-[var(--border)] px-3.5 pt-2.5">
         <div className="flex items-baseline gap-2 text-[12px]">
-          <strong>{needsCheck ? '页面审阅' : '页面改动'}</strong>
-          <span className="text-[var(--text-3)]">{changed} 页{needsCheck ? '改动' : ''}</span>
+          <strong>{needsCheck || visualFailed ? '页面审阅' : '页面改动'}</strong>
+          <span className="text-[var(--text-3)]">{changed} 页{needsCheck || visualFailed ? '改动' : ''}</span>
           <span className="ml-auto text-[var(--text-2)]">已判断 {okCount + doubtCount} / {changes.length}</span>
         </div>
         {needsCheck > 0 && (
           <p className="mt-1 text-[11.5px] text-[var(--text-2)]">{needsCheck} 组对照页缺少文字，需核对原件</p>
         )}
+        {comparison.visualPending > 0 && <p role="status" className="mt-1 text-[11.5px] text-[var(--text-2)]">
+          还有 {comparison.visualPending} 组页面正在核对外观，完成后可导出报告
+        </p>}
+        {visualFailed > 0 && <p className="mt-1 text-[11.5px] text-[var(--text-2)]">{visualFailed} 组页面未能核对外观，请查看原件</p>}
         <ReviewProgress total={changes.length} okCount={okCount} doubtCount={doubtCount} />
       </div>
       <div ref={list} className="min-h-0 flex-1 overflow-auto">
-        {changes.length === 0 && (
-          <p className="p-3.5 text-[12px] text-[var(--text-2)]">各页正文和顺序相同</p>
+        {changes.length === 0 && !comparison.visualPending && (
+          <p className="p-3.5 text-[12px] text-[var(--text-2)]">{comparison.pages.some(p => p.visual)
+            ? '各页正文、外观和顺序相同' : '各页正文和顺序相同'}</p>
         )}
         {changes.map(page => (
           <div key={page.key} className="border-b border-[var(--border-soft)]">
