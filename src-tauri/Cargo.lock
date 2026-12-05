@@ -2201,7 +2201,7 @@ dependencies = [
 
 [[package]]
 name = "pentim"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "security-framework",
  "serde_json",

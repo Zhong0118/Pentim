@@ -1,7 +1,7 @@
 {
   "name": "pentim",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Pentim · 叠迹 — macOS 文件与多版本比较工作台",
   "type": "module",
   "scripts": {
@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "tauri": "tauri",
-    "test:e2e": "node --test tests/browser/cache-windows.mjs tests/browser/import-feedback.mjs tests/browser/m4-review.mjs tests/browser/document-original.mjs tests/browser/format-review.mjs"
+    "test:e2e": "node --test tests/browser/cache-windows.mjs tests/browser/import-feedback.mjs tests/browser/m4-review.mjs tests/browser/document-original.mjs tests/browser/format-review.mjs tests/browser/updates.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

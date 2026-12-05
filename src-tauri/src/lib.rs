@@ -34,6 +34,25 @@ fn emit_open_settings(app: AppHandle) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+async fn open_download_page() -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        let status = tauri::async_runtime::spawn_blocking(|| {
+            std::process::Command::new("/usr/bin/open")
+                .arg("https://www.moclab.top/pentim/")
+                .status()
+        })
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())?;
+        if status.success() {
+            return Ok(());
+        }
+    }
+    Err("无法打开官网下载页".into())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -48,6 +67,7 @@ pub fn run() {
             secrets::write_preset_secret,
             secrets::delete_preset_secret,
             files::preview_original,
+            open_download_page,
             open_new_compare_window,
             emit_open_settings
         ])

@@ -88,7 +88,9 @@ function renderCollection(group, families) {
     + '<span class="sr-only selection-status" role="status"></span>';
 }
 
-const values = { palette, css, script, brand, report, confirmation:photos['review-confirm'], variants:JSON.stringify(variants),
+// Advance only once the corresponding installer is available on the public site.
+const publishedVersion = '0.1.1';
+const values = { publishedVersion, palette, css, script, brand, report, confirmation:photos['review-confirm'], variants:JSON.stringify(variants),
   documents:renderCollection('documents', documents), others:renderCollection('others', otherFiles) };
 const html = template.replaceAll(/\{\{([\w:]+)\}\}/g, (_, key) => {
   if (key.startsWith('icon:')) return icon(key.slice(5));

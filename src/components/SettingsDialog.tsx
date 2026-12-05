@@ -8,6 +8,7 @@ import { selectedPreset, type Preferences } from '../lib/presets';
 import { viewChoices, viewLabels } from '../lib/preferences';
 import type { DefaultViews } from '../types/pentim';
 import { ChoiceGroup } from './ChoiceGroup';
+import { UpdateCheck } from './UpdateCheck';
 
 interface Props {
   open: boolean;
@@ -108,6 +109,7 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave, clearCach
                 names={{ system: '跟随系统', light: '浅色', dark: '深色' }}
                 select={(theme) => setDraft({ ...draft, theme })}
               />
+              <UpdateCheck />
             </Tabs.Panel>
           </Tabs.Root>
           {error && (
