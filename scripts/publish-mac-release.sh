@@ -24,7 +24,7 @@ if existing=$(gh release view "$tag" -R "$repo" --json isDraft,isPrerelease,asse
   fi
 else
   gh release create "$tag" -R "$repo" --verify-tag --draft --title "Pentim $version" \
-    --notes 'Apple Silicon macOS · [官网下载与安装说明](https://www.moclab.top/pentim/)'
+    --notes 'Apple Silicon macOS · [官网下载与安装说明](https://pentim.moclab.top/)'
 fi
 gh release upload "$tag" -R "$repo" "$file" "$file.sha256" pentim-release.json --clobber
 

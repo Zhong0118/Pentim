@@ -60,7 +60,7 @@ pnpm tauri build --bundles app,dmg
 
 打开「偏好设置 → 外观 → 检查更新」可查看当前安装版本与官网正式版。点击检查时，应用只读取官网公开的版本信息；发现新版后可打开官网下载页，自行下载安装。
 
-Apple Silicon 安装包采用 ad-hoc 签名，首次打开方式见官网的「安装与校验」。以下两个固定地址始终指向最新正式版。[下载 DMG](https://www.moclab.top/pentim/downloads/latest.dmg) · [SHA-256 校验文件](https://www.moclab.top/pentim/downloads/latest.dmg.sha256)
+Apple Silicon 安装包采用 ad-hoc 签名，首次打开方式见官网的「安装与校验」。以下两个固定地址始终指向最新正式版。[官网](https://pentim.moclab.top/) · [下载 DMG](https://pentim.moclab.top/downloads/latest.dmg) · [SHA-256 校验文件](https://pentim.moclab.top/downloads/latest.dmg.sha256)
 
 ### 发布新版
 

@@ -40,7 +40,7 @@ async fn open_download_page() -> Result<(), String> {
     {
         let status = tauri::async_runtime::spawn_blocking(|| {
             std::process::Command::new("/usr/bin/open")
-                .arg("https://www.moclab.top/pentim/")
+                .arg("https://pentim.moclab.top/")
                 .status()
         })
         .await

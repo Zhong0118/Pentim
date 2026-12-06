@@ -19,6 +19,7 @@ test('读取版本元信息和旧官网下载链接，无法确认的响应可�
   });
   const signal = new AbortController().signal;
   for (const html of ['<meta name="pentim-version" content="0.2.3">',
+    '<a href="https://pentim.moclab.top/downloads/Pentim-0.2.3-arm64.dmg">下载</a>',
     '<a href="https://www.moclab.top/pentim/downloads/Pentim-0.2.3-arm64.dmg">下载</a>']) {
     response = new Response(html, {status: 206});
     assert.equal(await publishedVersion(signal), '0.2.3');
@@ -29,5 +30,5 @@ test('读取版本元信息和旧官网下载链接，无法确认的响应可�
   }
   response = new Response(null, {status: 503});
   await assert.rejects(publishedVersion(signal), /官网暂时不可用/);
-  assert.equal(fetch.mock.callCount(), 5);
+  assert.equal(fetch.mock.callCount(), 6);
 });

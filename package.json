@@ -3,11 +3,16 @@
   "private": true,
   "version": "0.1.2",
   "description": "Pentim · 叠迹 — macOS 文件与多版本比较工作台",
+  "homepage": "https://pentim.moclab.top/",
   "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "vite",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "build": "tsc --noEmit && vite build",
+    "build:site": "node site/build.mjs --release-template && rm -rf _site && mkdir -p _site && cp src-tauri/icons/128x128.png _site/icon.png",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "tauri": "tauri",

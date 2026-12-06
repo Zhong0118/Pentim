@@ -10,7 +10,7 @@ test('手动检查更新能提示新版、确认当前版并在断网后重试',
   const browser = await webkit.launch();
   t.after(() => browser.close());
   const page = await browser.newPage();
-  const official = 'https://www.moclab.top/pentim/';
+  const official = 'https://pentim.moclab.top/';
   const {version} = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
   let remote = '99.0.0', requests = 0;
   await page.route(official, route => {
