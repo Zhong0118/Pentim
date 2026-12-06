@@ -1,5 +1,5 @@
 import type { DocumentVersion } from '../types/pentim';
-import { detectFormat, fileExtension, sniffMime, unsupportedFile } from './format.ts';
+import { checkCompatibility, detectFormat, fileExtension, sniffMime, unsupportedFile } from './format.ts';
 import { readImageUrl } from './formats/image.ts';
 import { readFileText } from './fileText.ts';
 
@@ -22,17 +22,45 @@ function parentFolderHint(fullPath: string): string {
   return '本地文件';
 }
 
-export async function readTauriPath(filePath: string, onProgress?: ImportProgress): Promise<DocumentVersion> {
+// The stamp belongs to the bytes of this particular import. Two slots can share a path.
+const diskStamps = new WeakMap<File, string>();
+
+async function sameBytes(file: File, bytes: Uint8Array) {
+  if (file.size !== bytes.length) return false;
+  const chunk = 1024 * 1024;
+  for (let offset = 0; offset < bytes.length; offset += chunk) {
+    const old = new Uint8Array(await file.slice(offset, offset + chunk).arrayBuffer());
+    if (!old.every((value, i) => value === bytes[offset + i])) return false;
+  }
+  return true;
+}
+
+export async function readTauriPath(filePath: string, onProgress?: ImportProgress, previous?: DocumentVersion): Promise<DocumentVersion> {
   const { invoke } = await import('@tauri-apps/api/core');
   const name = filePath.split('/').pop() || '未命名文件';
   const unsupported = unsupportedFile(name);
   if (unsupported) throw new Error(unsupported);
-  const bytes = await invoke<ArrayBuffer | number[]>('read_local_file', { path: filePath }).catch(reason => {
+  const failed = (reason: unknown): never => {
     throw new Error(`无法读取「${name}」：${reason}`);
-  });
-  const buffer = Array.isArray(bytes) ? Uint8Array.from(bytes) : bytes;
-  const version = await readBrowserFile(new File([buffer], name), onProgress);
-  return { ...version, source: parentFolderHint(filePath), path: filePath };
+  };
+  const stamp = await invoke<string>('local_file_stamp', { path: filePath }).catch(failed);
+  const old = previous?.path === filePath ? previous.file : undefined;
+  if (previous && old && diskStamps.get(old) === stamp) return previous;
+  const raw = await invoke<ArrayBuffer | number[]>('read_local_file', { path: filePath, expectedStamp: stamp }).catch(failed);
+  const bytes = Array.isArray(raw) ? Uint8Array.from(raw) : new Uint8Array(raw);
+  if (previous && old && await sameBytes(old, bytes)) {
+    diskStamps.set(old, stamp);
+    return previous;
+  }
+  if (previous) onProgress?.(`正在刷新「${name}」…`);
+  const file = new File([bytes], name);
+  const version = await readBrowserFile(file, onProgress);
+  if (previous) {
+    const mismatch = checkCompatibility([previous, version]);
+    if (mismatch) throw new Error(`「${name}」的文件类型已改变，请重新导入`);
+  }
+  diskStamps.set(file, stamp);
+  return { ...version, id: previous?.id ?? version.id, revision: version.id, source: parentFolderHint(filePath), path: filePath };
 }
 
 export async function readBrowserFile(file: File, onProgress?: ImportProgress): Promise<DocumentVersion> {

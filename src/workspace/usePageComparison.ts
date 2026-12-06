@@ -35,7 +35,8 @@ export function usePageComparison(left?: DocumentVersion, right?: DocumentVersio
         : changeLabel;
       const missingText = left.family === 'pdf' && (hasMissingPdfText(before) || hasMissingPdfText(after));
       return {
-        key: JSON.stringify([left.family === 'pdf' ? 'pdf' : 'slide', left.id, right.id, pair.left, pair.right]),
+        key: JSON.stringify([left.family === 'pdf' ? 'pdf' : 'slide', left.revision ?? left.id, right.revision ?? right.id, pair.left, pair.right]),
+        locationKey: JSON.stringify([left.id, right.id, pair.left, pair.right]),
         index, leftIndex: pair.left, rightIndex: pair.right, before, after, status, missingText, kind:pair.kind, moved:pair.moved,
         changed: pair.moved || (pair.kind !== 'same' && pair.kind !== 'unreadable'),
         location: `${pageNumber(pair.left)} → ${pageNumber(pair.right)}`,
@@ -62,7 +63,7 @@ export function usePageComparison(left?: DocumentVersion, right?: DocumentVersio
   const visualPending = pairs.length - (results?.size ?? 0);
   const changes = useMemo(() => pages.filter(p => p.changed || p.missingText || p.visual === 'failed'), [pages]);
   const visiblePages = onlyChanged ? pages.filter(p => p.changed || p.visual === 'pending' || p.visual === 'failed') : pages;
-  const selected = visiblePages.find(p => p.key === selectedKey) ?? visiblePages.find(p => p.changed || p.missingText) ?? visiblePages[0];
+  const selected = visiblePages.find(p => p.locationKey === selectedKey) ?? visiblePages.find(p => p.changed || p.missingText) ?? visiblePages[0];
   const pageDiff = useMemo(() => !selected || selected.missingText ? null : computePairDiff(
     {id:selected.key+'/A',lines:selected.before?.lines ?? []},{id:selected.key+'/B',lines:selected.after?.lines ?? []},options
   ), [selected?.key, selected?.before, selected?.after, selected?.missingText, options]);
@@ -70,13 +71,15 @@ export function usePageComparison(left?: DocumentVersion, right?: DocumentVersio
   const activeLineChange = focus.key === selected?.key && pageDiff?.changes[focus.index] ? focus.index : 0;
   function focusChange(index:number) {
     if (selected) {
-      setSelectedKey(selected.key);
+      setSelectedKey(selected.locationKey);
       setFocus(f=>({key:selected.key,index,nonce:f.nonce+1}));
     }
   }
   function select(key: string, index = 0) {
+    const target = pages.find(p => p.key === key);
+    if (!target) return;
     if (onlyChanged && !visiblePages.some(p => p.key === key)) setOnlyChanged(false);
-    setSelectedKey(key);
+    setSelectedKey(target.locationKey);
     setFocus(f=>({key,index,nonce:f.nonce+1}));
   }
   const nextIndex = changes.findIndex(page => page.index >= selected?.index);

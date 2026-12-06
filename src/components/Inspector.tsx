@@ -37,8 +37,11 @@ function InspectorBody({ comparison, review }: InspectorProps) {
     );
   }
 
+  const { leftVer, rightVer, tableText, options } = comparison;
+  const scope = JSON.stringify([review.aiScope, leftVer?.revision ?? leftVer?.id,
+    rightVer?.revision ?? rightVer?.id, tableText?.[0].id, options]);
   return (
-    <PairInspector key={JSON.stringify([review.aiScope,comparison.leftVer?.id,comparison.rightVer?.id,comparison.tableText?.[0].id,comparison.options])}
+    <PairInspector key={scope}
       diff={comparison.pairDiff}
       filter={comparison.filter}
       onFilterChange={comparison.changeFilter}

@@ -52,7 +52,7 @@ export function useWorkbookComparison(left?: DocumentVersion, right?: DocumentVe
     if (sheet && next >= 0 && next < total) setSelection({...selection, index: next});
   }
   function reviewKey(name: string, change: CellChange) {
-    return JSON.stringify(['cell', left?.id, right?.id, name, change.before?.address, change.after?.address]);
+    return JSON.stringify(['cell', left?.id, right?.id, name, change.before, change.after]);
   }
 
   return {

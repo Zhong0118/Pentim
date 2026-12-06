@@ -38,7 +38,7 @@ export function StatusBar({
         color: 'var(--text-3)',
       }}
     >
-      <span className="truncate">
+      <span className="truncate" title={leftPrimary} aria-live="polite">
         <strong className="font-medium" style={{ color: 'var(--text-2)' }}>
           {leftPrimary}
         </strong>

@@ -34,7 +34,7 @@ export function compileReport(c: Comparison, marks: Record<string, ReviewMark>):
           return name(id) + '（第 ' + lines + ' 行）';
         });
         add(
-          row.key,
+          row.reviewKey,
           location + ' · ' + name(c.overview.baseId) + ' → ' + targets.join(' / '),
           group.kind === 'a' ? '' : row.baseText,
           group.kind === 'd' ? '' : group.text,

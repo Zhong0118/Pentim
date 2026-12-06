@@ -18,9 +18,9 @@ export function OverviewInspector({
   review,jump,versions, overview, selectedOverviewRow, marks, onToggleMark, onJumpPairFromOverviewRow,
 }: OverviewInspectorProps) {
   const changedRows = overview.rows.filter((r) => r.changed);
-  const judgedCount = changedRows.filter((r) => Boolean(marks[r.key])).length;
-  const okCount = changedRows.filter((r) => marks[r.key] === 'ok').length;
-  const doubtCount = changedRows.filter((r) => marks[r.key] === 'doubt').length;
+  const judgedCount = changedRows.filter((r) => Boolean(marks[r.reviewKey])).length;
+  const okCount = changedRows.filter((r) => marks[r.reviewKey] === 'ok').length;
+  const doubtCount = changedRows.filter((r) => marks[r.reviewKey] === 'doubt').length;
   const row = selectedOverviewRow ?? changedRows[0] ?? null;
 
   return (
@@ -48,7 +48,7 @@ export function OverviewInspector({
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3.5">
-        <DisagreementSummary key={JSON.stringify([review.aiScope,overview.baseId,overview.otherIds])} review={review} jump={jump} overview={overview} versions={versions}/>
+        <DisagreementSummary key={JSON.stringify([review.aiScope,overview.baseId,versions.map(v => v.revision ?? v.id)])} review={review} jump={jump} overview={overview} versions={versions}/>
         {row ? (
           <>
             <div>
@@ -132,7 +132,7 @@ export function OverviewInspector({
 
             {row.changed && (
               <div className="flex items-center gap-1.5 pt-1">
-                <MarkButtons mark={marks[row.key]} onToggle={mark => onToggleMark(row.key, mark)} />
+                <MarkButtons mark={marks[row.reviewKey]} onToggle={mark => onToggleMark(row.reviewKey, mark)} />
               </div>
             )}
           </>

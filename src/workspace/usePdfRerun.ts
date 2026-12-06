@@ -15,10 +15,11 @@ export function usePdfRerun(
 ) {
   const jobs = useRef(new Set<string>());
   const [busy, setBusy] = useState<string[]>([]);
-  const key = (v: DocumentVersion, i: number) => JSON.stringify([v.id, i]);
+  const key = (v: DocumentVersion, i: number) => JSON.stringify([v.revision ?? v.id, i]);
   async function rerun(v: DocumentVersion, i: number) {
     const id = key(v, i);
     if (!v.file || !v.pages?.[i]?.ocr || jobs.current.has(id)) return;
+    const sameSnapshot = (source: DocumentVersion) => source.id === v.id && source.file === v.file;
     jobs.current.add(id);
     setBusy([...jobs.current]);
     try {
@@ -32,12 +33,12 @@ export function usePdfRerun(
         },
         i,
       );
-      if (!latest.current.some((source) => source.id === v.id)) return;
+      if (!latest.current.some(sameSnapshot)) return;
       if (page.ocr === 'failed') throw new Error('本机 OCR 重试失败，已保留原识别结果');
       if (page.ocr === 'empty' && v.pages[i].ocr === 'recognized')
         throw new Error('重跑未识别到文字，已保留原识别结果');
       const next = latest.current.map((source) => {
-        if (source.id !== v.id || !source.pages) return source;
+        if (!sameSnapshot(source) || !source.pages) return source;
         const pages = [...source.pages],
           pdfLayout = [...(source.pdfLayout ?? [])];
         pages[i] = page;
@@ -48,7 +49,7 @@ export function usePdfRerun(
       update(next);
       notify(`第 ${i + 1} 页已重新识别`);
     } catch (e) {
-      if (latest.current.some((s) => s.id === v.id)) notify(e instanceof Error ? e.message : String(e));
+      if (latest.current.some(sameSnapshot)) notify(e instanceof Error ? e.message : String(e));
     } finally {
       jobs.current.delete(id);
       setBusy([...jobs.current]);

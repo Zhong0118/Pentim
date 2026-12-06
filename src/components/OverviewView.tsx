@@ -96,7 +96,7 @@ export function OverviewView({
         ) : (
           visibleRows.map((row) => {
             const isSel = row.key === selectedRowKey;
-            const mark = rowMarks[row.key];
+            const mark = rowMarks[row.reviewKey];
 
             return (
               <div

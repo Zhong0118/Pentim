@@ -35,6 +35,7 @@ for (const [transport, bytes] of [
     globalThis.window = {};
     const path = '/资料/方案.docx';
     mockIPC((cmd, args) => {
+      if (cmd === 'local_file_stamp') return 'test-docx';
       assert.equal(cmd, 'read_local_file');
       assert.equal(args.path, path);
       return bytes;

@@ -10,7 +10,13 @@ export function computeOverview(
   const base = versions.find((v) => v.id === baseId) ?? versions[0];
   const others = versions.filter((v) => v.id !== base.id);
   const reviewScope = JSON.stringify([base.id, ...others.map(v => v.id)]);
+  const followsDisk = versions.some(v => v.revision);
   const baseLines = base.lines ?? [];
+  function rowKeys(location: string, text: string, groups: OverviewVariantGroup[]) {
+    const key = reviewScope + ':' + location;
+    const reviewKey = followsDisk && groups.length ? JSON.stringify([key, text, groups.map(g => [g.key, g.versionIds])]) : key;
+    return { key, reviewKey };
+  }
 
   type PerLineEntry =
     | { kind: 's' }
@@ -76,8 +82,9 @@ export function computeOverview(
     const allChanged = others.every(other => statuses[other.id] === 'a');
     if (allChanged) allChangedCount++;
 
+    const groups = [...grouped.values()];
     rows.push({
-      key: `${reviewScope}:ins:${afterBaseIdx}`,
+      ...rowKeys('ins:' + afterBaseIdx, '', groups),
       type: 'insert',
       baseLineIdx: afterBaseIdx,
       baseText:
@@ -88,7 +95,7 @@ export function computeOverview(
       changed: true,
       allChanged,
       statuses,
-      groups: [...grouped.values()],
+      groups,
       insertRanges,
     });
   };
@@ -128,7 +135,7 @@ export function computeOverview(
         if (allChanged) allChangedCount++;
       }
       rows.push({
-        key: `${reviewScope}:line:${idx}`,
+        ...rowKeys('line:' + idx, line, groups),
         type: 'line',
         baseLineIdx: idx,
         baseText: line,

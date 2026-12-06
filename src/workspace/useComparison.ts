@@ -18,6 +18,11 @@ export function useComparison(showToast: (message: string) => void, defaults: De
   const [view, setView] = useState<'home' | 'compare' | 'folder'>('home');
   const [versions, setVersions] = useState<DocumentVersion[]>([]);
   const latestVersions = useRef(versions);
+  const currentSources = useCallback(() => latestVersions.current, []);
+  const replaceSources = useCallback((next: DocumentVersion[]) => {
+    latestVersions.current = next;
+    setVersions(next);
+  }, []);
   const pdfRerun = usePdfRerun(latestVersions, setVersions, showToast);
   const [leftId, setLeftId] = useState('');
   const [rightId, setRightId] = useState('');
@@ -31,7 +36,7 @@ export function useComparison(showToast: (message: string) => void, defaults: De
   const options = useMemo(() => ({ignoreSpace, ignoreCase}), [ignoreSpace,ignoreCase]);
   const [onlyChanged, setOnlyChanged] = useState(true);
   const [filter, setFilter] = useState<FilterKind>('all');
-  const [activeChangeIdx, setActiveChangeIdx] = useState(0);
+  const [requestedChangeIdx, setActiveChangeIdx] = useState(0);
   const [flashNonce, setFlashNonce] = useState(0);
   const [inspectorReveal, setInspectorReveal] = useState(0);
   const [overviewFocus,setOverviewFocus] = useState<{key:string;tick:number}>();
@@ -50,8 +55,7 @@ export function useComparison(showToast: (message: string) => void, defaults: De
     const family = list[0].family;
     const mode = restoreView(family,list.length,defaults,saved);
     setIgnoreSpace(false); setIgnoreCase(false); setChangedLinesOnly(false); setSyncScroll(true);
-    latestVersions.current = list;
-    setVersions(list);
+    replaceSources(list);
     setLeftId(list[selection?.left ?? 0].id);
     setRightId(list[selection?.right ?? 1].id);
     setBaseId(list[selection?.base ?? 0].id);
@@ -64,7 +68,7 @@ export function useComparison(showToast: (message: string) => void, defaults: De
     setByAddress(mode === 'address');
     setImageMode(mode === 'split' || mode === 'pixel' ? mode : 'curtain');
     setView('compare');
-  }, [defaults, showToast]);
+  }, [defaults, showToast, replaceSources]);
 
   const appendVersions = useCallback((incoming: DocumentVersion[]) => {
     if (latestVersions.current.length + incoming.length > 5) { showToast('一组最多比较 5 个版本'); return; }
@@ -74,13 +78,12 @@ export function useComparison(showToast: (message: string) => void, defaults: De
       showToast(err);
       return;
     }
-    latestVersions.current = merged;
-    setVersions(merged);
+    replaceSources(merged);
     if (merged.length >= 3 && merged[0].family === 'text') {
       setTextMode('ov');
     }
     showToast(`已追加 ${incoming.length} 个版本`);
-  }, [showToast]);
+  }, [showToast, replaceSources]);
 
   const activeFamily = versions[0]?.family ?? 'text';
   const leftVer = versions.find((v) => v.id === leftId) ?? versions[0];
@@ -113,6 +116,7 @@ export function useComparison(showToast: (message: string) => void, defaults: De
     if (!pairDiff) return [];
     return pairDiff.changes.filter((c) => filter === 'all' || c.kind === filter);
   }, [pairDiff, filter]);
+  const activeChangeIdx = visibleChanges.find(c => c.index >= requestedChangeIdx)?.index ?? visibleChanges.at(-1)?.index ?? 0;
 
   const jumpToChange = useCallback(
     (changeIdx: number, flash = true) => {
@@ -272,7 +276,7 @@ export function useComparison(showToast: (message: string) => void, defaults: De
       if (!keepFiles) { latestVersions.current = []; setVersions([]); }
       setView('home');
     }, startCompareWith, appendVersions,
-    sources: versions, currentMode, currentSources: () => latestVersions.current,
+    sources: versions, currentMode, currentSources, replaceSources,
     versions, leftVer, rightVer, baseId, activeFamily, selectBase,
     handleSelectSide, handleSwapCompare, handleJumpFromOverview,
     textMode, changeTextMode, imageMode, setImageMode, onlyChanged, setOnlyChanged,

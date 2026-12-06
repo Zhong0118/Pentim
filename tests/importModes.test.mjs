@@ -13,6 +13,7 @@ test('原生导入先检查槽位：一次六份、四加二均零读取，满�
   const reads = [];
   mockIPC((cmd, args) => {
     if (cmd === 'inspect_paths') return args.paths.map(() => 'file');
+    if (cmd === 'local_file_stamp') return 'test-file';
     if (cmd === 'read_local_file') { reads.push(args.path); return [65]; }
     throw Error(cmd);
   });

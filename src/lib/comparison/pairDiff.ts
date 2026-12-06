@@ -217,7 +217,7 @@ export function computePairDiff(
       changes.push({
         index: changes.length,
         kind: row.kind,
-        sig: JSON.stringify([left.id, right.id, row.leftIdx, row.rightIdx]),
+        sig: '',
         rows: active.rows,
         summary: '',
         lineLabel: '',
@@ -241,6 +241,7 @@ export function computePairDiff(
 
     ch.leftText = leftText;
     ch.rightText = rightText;
+    ch.sig = JSON.stringify([left.id, right.id, ch.kind, first.leftIdx, first.rightIdx, leftText, rightText]);
     ch.lineCount = ch.rows.length;
     if (ch.kind === 'm') {
       const sameWithout = (pattern: RegExp) => leftText.replace(pattern, '') === rightText.replace(pattern, '');

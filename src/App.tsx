@@ -12,6 +12,7 @@ import { Toolbar } from './components/Toolbar';
 import { useAppCommands } from './workspace/useAppCommands';
 import { useHistory } from './workspace/useHistory';
 import { useComparison } from './workspace/useComparison';
+import { useFileRefresh } from './workspace/useFileRefresh';
 import { usePreferences } from './workspace/usePreferences';
 import { useReview } from './workspace/useReview';
 import { useVersionImport } from './workspace/useVersionImport';
@@ -43,6 +44,8 @@ export function App() {
   const history = useHistory(comparison, folders);
   const review = useReview(comparison, preferences.settings, preferences.storageState === 'ready', preferences.activatePreset, showToast);
   const { view, versions, activeFamily, textMode } = comparison;
+  const refreshStatus = useFileRefresh(inTauri && view === 'compare' && !imports.busy && versions.some(v => v.path),
+    comparison.currentSources, comparison.replaceSources, showToast);
   const openSettings = () => preferences.setSettingsOpen(true);
 
   function goBack() {
@@ -88,7 +91,7 @@ export function App() {
         onPreset={preset=>comparison.startCompareWith(preset.versions)}/>}
       {view==='compare' && <Suspense fallback={<div className="flex-1" role="status">正在打开比较…</div>}><ComparisonWorkspace comparison={comparison} review={review} inspectorOpen={inspectorOpen} openInspector={() => setInspectorOpen(true)}/></Suspense>}
       <StatusBar
-        leftPrimary={imports.ocrProgress ?? (
+        leftPrimary={imports.ocrProgress ?? refreshStatus ?? (
           view === 'folder' ? '目录对比' : view === 'home'
             ? imports.busy ? '正在读取版本…' : '就绪 · 单窗口专注一组比较'
             : `自动识别：${versions[0]?.formatLabel ?? '纯文本'}`

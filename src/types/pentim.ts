@@ -30,6 +30,8 @@ export type AiProvider = 'claude' | 'openai' | 'ollama';
 
 export interface DocumentVersion extends BodyStructure {
   id: string;
+  /** A new snapshot in the same desktop comparison slot keeps its id. */
+  revision?: string;
   name: string;
   source: string;
   sizeBytes: number;
@@ -103,6 +105,7 @@ export interface SourceLineRange { start: number; end: number }
 
 export interface OverviewRow {
   key: string;
+  reviewKey: string;
   type: 'line' | 'insert';
   baseLineIdx: number; // -1 for insert before first line
   baseText: string;
