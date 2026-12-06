@@ -1,6 +1,6 @@
 [package]
 name = "pentim"
-version = "0.1.2"
+version = "0.1.3"
 description = "Pentim · 叠迹 — macOS 文件与多版本比较工作台"
 authors = ["Zhong0118"]
 edition = "2021"
