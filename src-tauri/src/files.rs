@@ -2,7 +2,7 @@ use std::fs;
 use std::io::{self, Read};
 use tauri::ipc::Response;
 
-fn stamp(meta: &fs::Metadata) -> io::Result<String> {
+pub(super) fn file_stamp(meta: &fs::Metadata) -> io::Result<String> {
     if !meta.is_file() {
         return Err(io::Error::other("此路径不是普通文件"));
     }
@@ -29,7 +29,7 @@ fn stamp(meta: &fs::Metadata) -> io::Result<String> {
 #[tauri::command(async)]
 pub(crate) fn local_file_stamp(path: String) -> Result<String, String> {
     fs::metadata(path)
-        .and_then(|meta| stamp(&meta))
+        .and_then(|meta| file_stamp(&meta))
         .map_err(|e| e.to_string())
 }
 
@@ -40,7 +40,7 @@ pub(crate) fn read_local_file(
 ) -> Result<Response, String> {
     let read = || -> io::Result<Vec<u8>> {
         let mut file = fs::File::open(&path)?;
-        let opened = stamp(&file.metadata()?)?;
+        let opened = file_stamp(&file.metadata()?)?;
         let changed = || io::Error::other("文件正在保存，请稍后重试");
         if expected_stamp.is_some_and(|s| s != opened) {
             return Err(changed());
@@ -48,7 +48,7 @@ pub(crate) fn read_local_file(
         let mut bytes = Vec::new();
         file.read_to_end(&mut bytes)?;
         // Editors may replace the path with a new inode while this handle is still open.
-        if opened != stamp(&fs::metadata(&path)?)? {
+        if opened != file_stamp(&fs::metadata(&path)?)? {
             return Err(changed());
         }
         Ok(bytes)

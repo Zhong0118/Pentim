@@ -16,7 +16,7 @@
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "tauri": "tauri",
-    "test:e2e": "node --test tests/browser/cache-windows.mjs tests/browser/import-feedback.mjs tests/browser/m4-review.mjs tests/browser/document-original.mjs tests/browser/format-review.mjs tests/browser/updates.mjs tests/browser/file-refresh.mjs"
+    "test:e2e": "node --test tests/browser/cache-windows.mjs tests/browser/import-feedback.mjs tests/browser/m4-review.mjs tests/browser/document-original.mjs tests/browser/format-review.mjs tests/browser/updates.mjs tests/browser/file-refresh.mjs tests/browser/folder-refresh.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

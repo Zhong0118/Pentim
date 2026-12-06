@@ -1,5 +1,5 @@
 export type FolderStatus = 'added' | 'removed' | 'modified' | 'same' | 'unchecked';
-export interface FolderRow { path: string; directory: boolean; filePair: boolean; status: FolderStatus }
+export interface FolderRow { path: string; directory: boolean; filePair: boolean; status: FolderStatus; contentStamp?: string }
 export interface FolderSource { name: string; path?: string; filesOnly?: boolean; entries?: Map<string, File | null> }
 
 interface Directory {
@@ -47,10 +47,12 @@ async function equalFiles(a: File, b: File) {
   return true;
 }
 
-export async function compareFolders(left: FolderSource, right: FolderSource): Promise<FolderRow[]> {
+export async function compareFolders(left: FolderSource, right: FolderSource, lastRows?: FolderRow[]): Promise<FolderRow[]> {
   if (left.path && right.path) {
     const { invoke } = await import('@tauri-apps/api/core');
-    return invoke('compare_folders', { left: left.path, right: right.path });
+    const previous = lastRows && Object.fromEntries(lastRows.filter(row => row.contentStamp)
+      .map(row => [row.path, [row.contentStamp, row.status === 'same']]));
+    return invoke('compare_folders', { left: left.path, right: right.path, previous });
   }
   if (!left.entries || !right.entries) throw new Error('请重新选择两个文件夹');
   const names = [...new Set([...left.entries.keys(), ...right.entries.keys()])].sort();

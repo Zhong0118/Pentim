@@ -1,3 +1,4 @@
+use crate::files::file_stamp;
 use serde_json::{json, Value};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -9,7 +10,7 @@ use std::{
 #[derive(PartialEq)]
 enum Entry {
     Directory,
-    File(u64),
+    File { size: u64, stamp: String },
     Link,
     Other,
 }
@@ -18,7 +19,10 @@ fn inventory(root: &Path) -> io::Result<BTreeMap<PathBuf, Entry>> {
     let mut result = BTreeMap::new();
     let mut pending = vec![PathBuf::new()];
     while let Some(dir) = pending.pop() {
-        for item in fs::read_dir(root.join(dir.as_path()))? {
+        let directory = root.join(&dir);
+        let contents = fs::read_dir(&directory)
+            .map_err(|e| io::Error::new(e.kind(), format!("「{}」：{e}", directory.display())))?;
+        for item in contents {
             let item = item?;
             let path = dir.join(item.file_name());
             let kind = item.file_type()?;
@@ -28,7 +32,11 @@ fn inventory(root: &Path) -> io::Result<BTreeMap<PathBuf, Entry>> {
             } else if kind.is_symlink() {
                 Entry::Link
             } else if kind.is_file() {
-                Entry::File(item.metadata()?.len())
+                let meta = item.metadata()?;
+                Entry::File {
+                    size: meta.len(),
+                    stamp: file_stamp(&meta)?,
+                }
             } else {
                 Entry::Other
             };
@@ -38,32 +46,59 @@ fn inventory(root: &Path) -> io::Result<BTreeMap<PathBuf, Entry>> {
     Ok(result)
 }
 
-fn same_content(left: &Path, right: &Path) -> io::Result<bool> {
+fn same_content(
+    left: &Path,
+    right: &Path,
+    left_stamp: &str,
+    right_stamp: &str,
+) -> io::Result<bool> {
     let mut a = File::open(left)?;
     let mut b = File::open(right)?;
+    let changing = || io::Error::other("比较期间文件有变化，请稍后重试");
+    if file_stamp(&a.metadata()?)? != left_stamp || file_stamp(&b.metadata()?)? != right_stamp {
+        return Err(changing());
+    }
     let mut x = [0; 65536];
     let mut y = [0; 65536];
-    loop {
+    let equal = loop {
         let n = a.read(&mut x)?;
         if n == 0 {
-            return Ok(b.read(&mut y[..1])? == 0);
+            break b.read(&mut y[..1])? == 0;
         }
         match b.read_exact(&mut y[..n]) {
-            Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => return Ok(false),
+            Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => break false,
             result => result?,
         }
         if x[..n] != y[..n] {
-            return Ok(false);
+            break false;
         }
+    };
+    if file_stamp(&fs::metadata(left)?)? != left_stamp
+        || file_stamp(&fs::metadata(right)?)? != right_stamp
+    {
+        return Err(changing());
     }
+    Ok(equal)
 }
 
-fn compare(left: &Path, right: &Path) -> io::Result<Vec<Value>> {
+// The requesting window retains only the last successful scan of this directory pair.
+type KnownFiles = BTreeMap<String, (String, bool)>;
+
+fn compare(
+    left: &Path,
+    right: &Path,
+    previous: &KnownFiles,
+    mut compare_bytes: impl FnMut(&Path, &Path, &str, &str) -> io::Result<bool>,
+) -> io::Result<Vec<Value>> {
     let a = inventory(left)?;
     let b = inventory(right)?;
     let mut result = vec![];
     for path in a.keys().chain(b.keys()).collect::<BTreeSet<_>>() {
+        let name = path
+            .to_str()
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "文件名无法转换为 UTF-8"))?;
         let (l, r) = (a.get(path), b.get(path));
+        let mut content_stamp = None;
         let status = match (l, r) {
             (None, _) => "added",
             (_, None) => "removed",
@@ -75,8 +110,17 @@ fn compare(left: &Path, right: &Path) -> io::Result<Vec<Value>> {
                     "modified"
                 }
             }
-            (Some(Entry::File(x)), Some(Entry::File(y))) if x == y => {
-                if same_content(&left.join(path), &right.join(path))? {
+            (
+                Some(Entry::File { size: x, stamp: ls }),
+                Some(Entry::File { size: y, stamp: rs }),
+            ) if x == y => {
+                let stamp = format!("{ls}/{rs}");
+                let equal = match previous.get(name) {
+                    Some((old, equal)) if *old == stamp => *equal,
+                    _ => compare_bytes(&left.join(path), &right.join(path), ls, rs)?,
+                };
+                content_stamp = Some(stamp);
+                if equal {
                     "same"
                 } else {
                     "modified"
@@ -85,26 +129,112 @@ fn compare(left: &Path, right: &Path) -> io::Result<Vec<Value>> {
             _ if l == r => "same",
             _ => "modified",
         };
-        let name = path
-            .to_str()
-            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "文件名无法转换为 UTF-8"))?;
-        result.push(json!({"path": name, "status": status, "directory": matches!(r.or(l), Some(Entry::Directory)),
-            "filePair": matches!((l,r), (Some(Entry::File(_)),Some(Entry::File(_))))}));
+        let mut row = json!({"path": name, "status": status, "directory": matches!(r.or(l), Some(Entry::Directory)),
+            "filePair": matches!((l,r), (Some(Entry::File { .. }), Some(Entry::File { .. })))});
+        if let Some(stamp) = content_stamp {
+            row["contentStamp"] = Value::String(stamp);
+        }
+        result.push(row);
     }
     Ok(result)
 }
 
 #[tauri::command]
-pub(crate) async fn compare_folders(left: String, right: String) -> Result<Vec<Value>, String> {
-    tauri::async_runtime::spawn_blocking(move || compare(Path::new(&left), Path::new(&right)))
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| format!("无法完整读取文件夹：{e}"))
+pub(crate) async fn compare_folders(
+    left: String,
+    right: String,
+    previous: Option<KnownFiles>,
+) -> Result<Vec<Value>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        compare(
+            Path::new(&left),
+            Path::new(&right),
+            &previous.unwrap_or_default(),
+            same_content,
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| format!("无法完整读取文件夹：{e}"))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn refresh_reuses_verified_bytes_and_finds_changes_below_the_root() {
+        let root =
+            std::env::temp_dir().join(format!("pentim-folder-refresh-{}", std::process::id()));
+        let a = root.join("a");
+        let b = root.join("b");
+        for dir in [&a, &b] {
+            fs::create_dir_all(dir.join("nested")).unwrap();
+            fs::write(dir.join("stable"), b"long reference").unwrap();
+            fs::write(dir.join("gone"), b"old").unwrap();
+            fs::write(dir.join("nested/amount"), b"100").unwrap();
+        }
+        let mut known = KnownFiles::new();
+        let mut scan = |expected_reads: &[&str]| {
+            let mut reads = Vec::new();
+            let rows = compare(&a, &b, &known, |l, r, ls, rs| {
+                reads.push(l.strip_prefix(&a).unwrap().to_str().unwrap().to_owned());
+                same_content(l, r, ls, rs)
+            })
+            .unwrap();
+            assert_eq!(reads, expected_reads);
+            known = rows
+                .iter()
+                .filter_map(|row| {
+                    Some((
+                        row["path"].as_str()?.to_owned(),
+                        (
+                            row["contentStamp"].as_str()?.to_owned(),
+                            row["status"] == "same",
+                        ),
+                    ))
+                })
+                .collect();
+            rows
+        };
+        scan(&["gone", "nested/amount", "stable"]);
+        scan(&[]);
+        let amount = b.join("nested/amount");
+        let mtime = fs::metadata(&amount).unwrap().modified().unwrap();
+        let temp = b.join("nested/.save");
+        fs::write(&temp, b"120").unwrap();
+        File::open(&temp).unwrap().set_modified(mtime).unwrap();
+        fs::rename(temp, &amount).unwrap();
+        fs::remove_file(b.join("gone")).unwrap();
+        fs::write(b.join("nested/new"), []).unwrap();
+        let rows = scan(&["nested/amount"]);
+        let changed: Vec<_> = rows
+            .iter()
+            .filter(|r| r["status"] != "same")
+            .map(|r| (r["path"].as_str().unwrap(), r["status"].as_str().unwrap()))
+            .collect();
+        assert_eq!(
+            changed,
+            [
+                ("gone", "removed"),
+                ("nested/amount", "modified"),
+                ("nested/new", "added")
+            ]
+        );
+        scan(&[]);
+        fs::write(a.join("nested/amount"), b"120").unwrap();
+        assert_eq!(
+            scan(&["nested/amount"])
+                .iter()
+                .find(|r| r["path"] == "nested/amount")
+                .unwrap()["status"],
+            "same"
+        );
+        fs::rename(&b, root.join("moved")).unwrap();
+        let error = compare(&a, &b, &known, same_content).unwrap_err();
+        assert!(error.to_string().contains(b.to_str().unwrap()));
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn compares_equal_length_bytes_empty_directories_and_links() {
         let root = std::env::temp_dir().join(format!("pentim-folder-test-{}", std::process::id()));
@@ -120,7 +250,7 @@ mod tests {
             std::os::unix::fs::symlink(".", a.join("loop")).unwrap();
             std::os::unix::fs::symlink(".", b.join("loop")).unwrap();
         }
-        let rows = compare(&a, &b).unwrap();
+        let rows = compare(&a, &b, &KnownFiles::new(), same_content).unwrap();
         let status = |path: &str| {
             rows.iter().find(|r| r["path"] == path).unwrap()["status"]
                 .as_str()

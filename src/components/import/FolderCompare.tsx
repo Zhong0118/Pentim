@@ -1,7 +1,8 @@
 import { Switch } from '@base-ui/react/switch';
 import { ChevronRight, File as FileIcon, Folder } from 'lucide-react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { compareFolders, type FolderRow } from '../../lib/folders';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { FolderRow } from '../../lib/folders';
+import { useFolderRows } from '../../workspace/useFolderRows';
 import type { FolderPair } from '../../lib/importSources';
 import { readBrowserFile, readTauriPath } from '../../lib/fileIO';
 import { checkCompatibility } from '../../lib/format';
@@ -20,10 +21,8 @@ interface Props {
 }
 
 export function FolderCompare({ sources, initialRows, active, sidebar, onCompare, onError }: Props) {
-  const [rows, setRows] = useState<FolderRow[]>();
+  const { rows, error, refreshing, retry } = useFolderRows(sources, initialRows, active);
   const [onlyChanges, setOnlyChanges] = useState(true);
-  const [error, setError] = useState('');
-  const [attempt, setAttempt] = useState(0);
   const [page, setPage] = useState(0);
   const [busy, setBusy] = useState(false);
   const list = useRef<HTMLDivElement>(null);
@@ -36,23 +35,6 @@ export function FolderCompare({ sources, initialRows, active, sidebar, onCompare
       live.current = false;
     };
   }, [active]);
-  useEffect(() => {
-    let current = true;
-    setRows(undefined);
-    setError('');
-    const listing = initialRows && !attempt ? Promise.resolve(initialRows) : compareFolders(...sources);
-    listing.then(
-      (next) => {
-        if (current) setRows(next);
-      },
-      (err) => {
-        if (current) setError(String(err));
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [sources, initialRows, attempt]);
   const counts = useMemo(() => {
     const c = { added: 0, removed: 0, modified: 0, same: 0, unchecked: 0 };
     for (const r of rows ?? []) c[r.status]++;
@@ -62,6 +44,14 @@ export function FolderCompare({ sources, initialRows, active, sidebar, onCompare
     () => (onlyChanges ? rows?.filter((r) => r.status !== 'same') : rows),
     [rows, onlyChanges],
   );
+  const lastPage = Math.max(0, Math.ceil((visible?.length ?? 0) / 100) - 1);
+  useLayoutEffect(() => {
+    if (visible && page > lastPage) {
+      setPage(lastPage);
+      savedScrollTop.current = 0;
+      if (list.current) list.current.scrollTop = 0;
+    }
+  }, [page, lastPage, visible]);
   async function inspect(path: string) {
     setBusy(true);
     try {
@@ -101,17 +91,10 @@ export function FolderCompare({ sources, initialRows, active, sidebar, onCompare
             </div>
           ))}
         </div>
-        <div ref={list} className="folder-list min-h-0 flex-1 overflow-auto"
+        <div ref={list} className="folder-list min-h-0 flex-1 overflow-auto" aria-busy={refreshing}
           onScroll={event => { if (active) savedScrollTop.current = event.currentTarget.scrollTop; }}>
-          {error ? (
-            <p role="alert">
-              {error}{' '}
-              <button className="link-button" onClick={() => setAttempt((n) => n + 1)}>
-                重试
-              </button>
-            </p>
-          ) : !rows ? (
-            <p role="status">正在比较文件夹…</p>
+          {!rows ? (
+            !error && <p role="status">正在比较文件夹…</p>
           ) : (
             !visible?.length && <p>{rows.length ? '已比较的项目全部相同' : '两个文件夹均为空'}</p>
           )}
@@ -140,6 +123,10 @@ export function FolderCompare({ sources, initialRows, active, sidebar, onCompare
             );
           })}
         </div>
+        {error && <p role="alert" className="shrink-0 px-3.5 py-2 text-[12px] text-[var(--warn-ink)]">
+          {rows && '已保留上次比较结果。'}{error}{' '}
+          <button className="link-button" onClick={retry} disabled={refreshing}>重试</button>
+        </p>}
         {visible && visible.length > 100 && (
           <div className="result-pager">
             <button disabled={!page} onClick={() => move(page - 1)}>
@@ -154,7 +141,7 @@ export function FolderCompare({ sources, initialRows, active, sidebar, onCompare
       </section>
       {sidebar && (
         <aside className="home-aside">
-          <h2>目录差异</h2>
+          <h2>目录差异{refreshing && rows && <small className="ml-2 font-normal">正在刷新…</small>}</h2>
           <dl>
             {Object.entries(labels).map(
               ([k, v]) =>
