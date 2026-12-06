@@ -4,7 +4,7 @@
   "installCommand": "pnpm install --frozen-lockfile --ignore-scripts",
   "buildCommand": "pnpm run build:site",
   "outputDirectory": "_site",
-  "ignoreCommand": "git diff --quiet \"${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}\" HEAD -- api site src/styles/tokens.css src/lib/comparison/pairDiff.ts src/lib/comparison/lineAlignment.ts src/lib/comparison/options.ts src-tauri/icons/128x128.png vercel.json package.json pnpm-lock.yaml pnpm-workspace.yaml || exit 1",
+  "ignoreCommand": "sh scripts/vercel-ignore.sh",
   "functions": {
     "api/pentim.js": {
       "includeFiles": "site/dist/release-template.html"
