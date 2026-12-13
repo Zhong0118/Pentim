@@ -22,6 +22,7 @@ async function fixture(t, options = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'pentim-publish-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const name = 'Pentim-0.1.10-arm64.dmg';
+  const win = 'Pentim-0.1.10-x64-setup.exe';
   const update = 'Pentim-0.1.10-arm64.app.tar.gz';
   const bytes = 'verified installer';
   const sha = createHash('sha256').update(bytes).digest('hex');
@@ -30,6 +31,9 @@ async function fixture(t, options = {}) {
     writeFile(join(dir, 'gh'), mockGh, { mode: 0o700 }),
     writeFile(calls, ''),
     writeFile(join(dir, name), bytes),
+    writeFile(join(dir, win), bytes),
+    writeFile(join(dir, win + '.sig'), options.winSignature ?? 'win-signature'),
+    writeFile(join(dir, win + '.sha256'), (options.winChecksum ?? sha) + '  ' + win + '\n'),
     writeFile(join(dir, update), 'signed archive'),
     writeFile(join(dir, update + '.sig'), options.signature ?? 'test-signature\n'),
     writeFile(join(dir, name + '.sha256'), (options.checksum ?? sha) + '  ' + name + '\n'),
@@ -48,11 +52,19 @@ test('publish only after all assets upload, with a matching manifest', async t =
     { version: '0.1.10', sha256: run.sha, bytes: 18, platforms: { 'darwin-aarch64': {
       url: 'https://github.com/fixture/Pentim/releases/download/v0.1.10/Pentim-0.1.10-arm64.app.tar.gz',
       signature: 'test-signature',
+    }, 'windows-x86_64': {
+      url: 'https://github.com/fixture/Pentim/releases/download/v0.1.10/Pentim-0.1.10-x64-setup.exe',
+      signature: 'win-signature', sha256: run.sha, bytes: 18,
     } } });
   assert.match(run.calls, /release upload .*Pentim-0.1.10-arm64.app.tar.gz Pentim-0.1.10-arm64.app.tar.gz.sig/);
 });
 
 test('corrupt bytes and interrupted uploads cannot publish', async t => {
+  for (const options of [{ winSignature: '' }, { winChecksum: '0'.repeat(64) }]) {
+    const invalid = await fixture(t, options);
+    assert.notEqual(invalid.status, 0);
+    assert.equal(invalid.calls, '');
+  }
   const unsigned = await fixture(t, { signature: '' });
   assert.notEqual(unsigned.status, 0);
   assert.equal(unsigned.calls, '');
@@ -72,7 +84,8 @@ test('publishing an older tag keeps the newer release on the website', async t =
 
 test('retry leaves the published assets untouched', async t => {
   const existing = { isDraft: false, isPrerelease: false,
-    assets: ['Pentim-0.1.10-arm64.dmg', 'Pentim-0.1.10-arm64.dmg.sha256', 'pentim-release.json',
+    assets: ['Pentim-0.1.10-x64-setup.exe', 'Pentim-0.1.10-x64-setup.exe.sig', 'Pentim-0.1.10-x64-setup.exe.sha256',
+      'Pentim-0.1.10-arm64.dmg', 'Pentim-0.1.10-arm64.dmg.sha256', 'pentim-release.json',
       'Pentim-0.1.10-arm64.app.tar.gz', 'Pentim-0.1.10-arm64.app.tar.gz.sig']
       .map(name => ({ name, state: 'uploaded' })) };
   const run = await fixture(t, { existing: JSON.stringify(existing) });

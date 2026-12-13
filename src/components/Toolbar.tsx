@@ -1,3 +1,4 @@
+import { shortcut, windows } from '../lib/platform';
 import { ArrowLeft, ChevronDown, ChevronUp, PanelRight, Settings } from 'lucide-react';
 import { BrandStepIcon } from './BrandMarks';
 import { ChoiceGroup } from './ChoiceGroup';
@@ -70,7 +71,7 @@ export function Toolbar({
   onSettings,
 }: Props) {
   return (
-    <header className="workspace-toolbar" data-tauri-drag-region data-native={inTauri}>
+    <header className="workspace-toolbar" data-tauri-drag-region data-native={inTauri && !windows}>
       <div className="toolbar-left">
         <BrandStepIcon />
         <strong className="brand-title">Pentim · 叠迹</strong>
@@ -115,7 +116,7 @@ export function Toolbar({
         >
           <PanelRight size={16} strokeWidth={1.75} />
         </button>
-        <button className="icon-control" aria-label="偏好设置" title="偏好设置（⌘,）" onClick={onSettings}>
+        <button className="icon-control" aria-label="偏好设置" title={'偏好设置（' + shortcut + ',）'} onClick={onSettings}>
           <Settings size={16} strokeWidth={1.75} />
         </button>
       </div>

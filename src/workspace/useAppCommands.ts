@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent } from 'react';
 import { openNewNativeWindow } from '../lib/fileIO';
 
 interface AppCommands {
+  preview?: () => void;
   inTauri: boolean;
   comparing: boolean;
   modalOpen: boolean;
@@ -43,6 +44,13 @@ export function useAppCommands(commands: AppCommands) {
           commands.openFile();
           return;
       }
+    }
+    if (event.key === ' ' && commands.preview && !event.altKey && !event.metaKey && !event.ctrlKey &&
+      !isEditable(event.target) && !(event.target instanceof Element &&
+        event.target.closest('button,a,select,[role="menuitem"],[role="tab"],[role="switch"]'))) {
+      event.preventDefault();
+      if (!event.repeat) commands.preview();
+      return;
     }
     if (isEditable(event.target) || !commands.comparing || !event.altKey) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {

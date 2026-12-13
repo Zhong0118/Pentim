@@ -1,3 +1,4 @@
+import { windows } from '../lib/platform';
 import { Button } from '@base-ui/react/button';
 import { useRef, useState } from 'react';
 import { Download, RotateCw } from 'lucide-react';
@@ -40,7 +41,9 @@ export function useUpdater() {
       };
       try {
         const next = await invoke<string | null>('update_pentim', { progress });
-        setStatus(next ? { installed: true, message: next + ' 已安装，下次启动生效。重启会关闭所有窗口，请先导出审阅报告。' }
+        setStatus(next ? { installed: true, message: next + (windows
+          ? ' 已下载并验签。安装将关闭所有窗口，完成后自动重启。'
+          : ' 已安装，下次启动生效。重启会关闭所有窗口，请先导出审阅报告。') }
           : { message: '已是最新版本 ' + version });
       } catch (e) {
         if (e !== 'legacy-manifest') throw e;
@@ -62,7 +65,7 @@ export function useUpdater() {
       const { invoke } = await import('@tauri-apps/api/core');
       await invoke('restart_updated_pentim');
     } catch {
-      setStatus({ installed: true, message: '请手动退出并重新打开 Pentim' });
+      setStatus({ installed: true, message: windows ? '安装未启动，请重试' : '请手动退出并重新打开 Pentim' });
     }
   }
 
@@ -90,10 +93,10 @@ export function UpdateCheck({ updater }: { updater: ReturnType<typeof useUpdater
         <Button className={installed ? 'action-primary' : 'control-button'} disabled={busy}
           onClick={installed ? restart : check}>
           <Icon size={14} strokeWidth={1.75} />
-          {installed ? '立即重启' : busy ? '更新中…' : desktop ? '检查并更新' : '检查更新'}
+          {installed ? windows ? '安装并重启' : '立即重启' : busy ? '更新中…' : desktop ? '检查并更新' : '检查更新'}
         </Button>
       </div>
-      <p role="status">{status.message || (desktop ? '有新版时自动下载安装，稍后可重启' : '前往官网获取最新桌面版')}</p>
+      <p role="status">{status.message || (desktop ? windows ? '有新版时自动下载，确认后安装并重启' : '有新版时自动下载安装，稍后可重启' : '前往官网获取最新桌面版')}</p>
       {progress?.phase === 'download' && <progress aria-label="更新下载进度" value={progress.total ? progress.bytes : undefined} max={progress.total || 1} />}
       {status.link && <a href={downloadPage} target="_blank" rel="noreferrer" className="link-button" onClick={openPage}>打开官网下载页</a>}
     </section>

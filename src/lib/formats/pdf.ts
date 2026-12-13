@@ -9,7 +9,7 @@ export async function openPdfFile(file: File) {
   // Vite serves these packaged assets in both the desktop webview and browser.
   const browser = typeof document !== 'undefined';
   const assets = browser ? new URL('pdfjs/', document.baseURI).href
-    : decodeURIComponent(new URL('.', import.meta.resolve('pdfjs-dist/package.json')).pathname);
+    : process.getBuiltinModule('node:url').fileURLToPath(new URL('.', import.meta.resolve('pdfjs-dist/package.json')));
   if (browser) GlobalWorkerOptions.workerSrc = assets + 'pdf.worker.min.mjs';
   return getDocument({
     data: await file.arrayBuffer(), cMapUrl: assets + 'cmaps/', cMapPacked: true,

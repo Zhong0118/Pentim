@@ -1,3 +1,4 @@
+import { fileName, pathParts } from './platform.ts';
 import type { DocumentVersion } from '../types/pentim';
 import { checkCompatibility, detectFormat, fileExtension, sniffMime, unsupportedFile } from './format.ts';
 import { readImageUrl } from './formats/image.ts';
@@ -17,7 +18,7 @@ function normalizeLines(text: string): string[] {
 }
 
 function parentFolderHint(fullPath: string): string {
-  const parts = fullPath.split(/[\\/]/).filter(Boolean);
+  const parts = pathParts(fullPath);
   if (parts.length >= 2) return `本地文件 · ${parts[parts.length - 2]}`;
   return '本地文件';
 }
@@ -37,7 +38,7 @@ async function sameBytes(file: File, bytes: Uint8Array) {
 
 export async function readTauriPath(filePath: string, onProgress?: ImportProgress, previous?: DocumentVersion): Promise<DocumentVersion> {
   const { invoke } = await import('@tauri-apps/api/core');
-  const name = filePath.split('/').pop() || '未命名文件';
+  const name = fileName(filePath) || '未命名文件';
   const unsupported = unsupportedFile(name);
   if (unsupported) throw new Error(unsupported);
   const failed = (reason: unknown): never => {

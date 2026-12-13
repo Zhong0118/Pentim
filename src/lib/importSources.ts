@@ -1,3 +1,4 @@
+import { fileName } from './platform.ts';
 import type { DocumentVersion } from '../types/pentim';
 import { folderFromFiles, type FolderSource } from './folders.ts';
 import { readBrowserFile, readTauriPath } from './fileIO.ts';
@@ -79,8 +80,8 @@ export async function nativeCandidates(paths: string[]): Promise<ImportCandidate
   const { invoke } = await import('@tauri-apps/api/core');
   const kinds = await invoke<('file' | 'directory')[]>('inspect_paths', { paths });
   return paths.map((path, i) => kinds[i] === 'directory'
-    ? { kind: 'folder', read: async () => asFolder({ name: path.split('/').pop() || path, path }) }
-    : { kind: 'file', file: fileIdentity(path.split('/').pop() || path), read: async progress => asFile(await readTauriPath(path, progress)) });
+    ? { kind: 'folder', read: async () => asFolder({ name: fileName(path), path }) }
+    : { kind: 'file', file: fileIdentity(fileName(path)), read: async progress => asFile(await readTauriPath(path, progress)) });
 }
 
 export async function pickNativeCandidates(directory: boolean, peer?: DocumentVersion) {

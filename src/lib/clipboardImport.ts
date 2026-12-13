@@ -1,3 +1,4 @@
+import { shortcut } from './platform.ts';
 import { fileIdentity } from './format.ts';
 import { createPastedVersion, pastedFilename, readBrowserFile } from './fileIO.ts';
 import { asFile, fileCandidate, type ImportCandidate } from './importSources.ts';
@@ -45,7 +46,7 @@ export async function clipboardCandidates(letter: () => string, text?: string, f
     const item = items.find(item => item.types.includes('text/plain'));
     if (item) return [plain(async () => (await item.getType('text/plain')).text())];
   } catch {
-    throw new Error('无法读取剪贴板，请按 ⌘V 粘贴文本或文件');
+    throw new Error('无法读取剪贴板，请按 ' + shortcut + 'V 粘贴文本或文件');
   }
   throw new Error('剪贴板里没有可比较的文本或文件');
 }

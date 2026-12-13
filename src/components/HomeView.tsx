@@ -1,5 +1,6 @@
+import { shortcut, windows } from '../lib/platform';
 import {
-  ArrowLeftRight, ChevronRight, ClipboardPaste, Columns2, FileCode2, FilePlus2, FileText,
+  ArrowLeftRight, Eye, ChevronRight, ClipboardPaste, Columns2, FileCode2, FilePlus2, FileText,
   Folder, FolderOpen, History, Image, Layers, Sheet, X,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -22,6 +23,7 @@ const formats = [
 ] as const;
 
 interface Props {
+  preview: (id: string) => void;
   onTimeline: () => void;
   history: ReturnType<typeof useHistory>;
   updater: ReturnType<typeof useUpdater>;
@@ -31,7 +33,7 @@ interface Props {
   sidebar: boolean;
   onPreset: (preset: RecentPreset) => void;
 }
-export function HomeView({ imports, presets, sidebar, onPreset, history, desktop, updater, onTimeline }: Props) {
+export function HomeView({ preview, imports, presets, sidebar, onPreset, history, desktop, updater, onTimeline }: Props) {
   const [over, setOver] = useState<number | null>(null);
   const { stage, busy } = imports;
   const first = stage[0] ?? stage[1];
@@ -59,7 +61,9 @@ export function HomeView({ imports, presets, sidebar, onPreset, history, desktop
         >
           <header>
             <VersionTag letter={letter} accent={i === 1} />
-            {item && <button className="icon-control ml-auto" disabled={busy}
+            {item?.kind === 'file' && <button className="icon-control ml-auto" disabled={busy} title="快速查看原件（空格）"
+              aria-label={'快速查看版本 ' + letter} onClick={() => preview(item.value.id)}><Eye size={15} strokeWidth={1.75}/></button>}
+            {item && <button className={'icon-control ' + (item.kind === 'folder' ? 'ml-auto' : 'ml-1')} disabled={busy}
               aria-label={'清除版本 ' + letter} onClick={() => imports.clear(i)}>
               <X size={15} strokeWidth={1.75} />
             </button>}
@@ -174,11 +178,12 @@ export function HomeView({ imports, presets, sidebar, onPreset, history, desktop
           <section>
             <h2>常用快捷键</h2>
             <dl>
-              <dt>打开文件</dt><dd><kbd>⌘ O</kbd></dd>
-              <dt>粘贴文本或文件</dt><dd><kbd>⌘ V</kbd></dd>
-              <dt>新建比较</dt><dd><kbd>⌘ N</kbd></dd>
-              {desktop && <><dt>新建标签页</dt><dd><kbd>⌘ T</kbd></dd></>}
-              <dt>偏好设置</dt><dd><kbd>⌘ ,</kbd></dd>
+              <dt>快速预览</dt><dd><kbd>空格</kbd></dd>
+              <dt>打开文件</dt><dd><kbd>{shortcut}O</kbd></dd>
+              <dt>粘贴文本或文件</dt><dd><kbd>{shortcut}V</kbd></dd>
+              <dt>新建比较</dt><dd><kbd>{shortcut}N</kbd></dd>
+              {desktop && <><dt>{windows ? '新建窗口' : '新建标签页'}</dt><dd><kbd>{shortcut}T</kbd></dd></>}
+              <dt>偏好设置</dt><dd><kbd>{shortcut},</kbd></dd>
             </dl>
           </section>
           {desktop && <UpdateCheck updater={updater} />}

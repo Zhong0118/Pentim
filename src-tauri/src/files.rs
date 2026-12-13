@@ -2,6 +2,7 @@ use std::fs;
 use std::io::{self, Read};
 use tauri::ipc::Response;
 
+#[cfg(not(windows))]
 pub(super) fn file_stamp(meta: &fs::Metadata) -> io::Result<String> {
     if !meta.is_file() {
         return Err(io::Error::other("此路径不是普通文件"));
@@ -26,11 +27,48 @@ pub(super) fn file_stamp(meta: &fs::Metadata) -> io::Result<String> {
     }
 }
 
+#[cfg(windows)]
+pub(super) fn handle_stamp(file: &fs::File) -> io::Result<String> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::{
+        GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION,
+    };
+    let mut info = BY_HANDLE_FILE_INFORMATION::default();
+    // The file handle remains open and info is writable for the duration of this call.
+    if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(format!(
+        "{}:{}:{}:{}:{}:{}:{}",
+        info.dwVolumeSerialNumber,
+        info.nFileIndexHigh,
+        info.nFileIndexLow,
+        info.nFileSizeHigh,
+        info.nFileSizeLow,
+        info.ftLastWriteTime.dwHighDateTime,
+        info.ftLastWriteTime.dwLowDateTime
+    ))
+}
+
+#[cfg(not(windows))]
+pub(super) fn handle_stamp(file: &fs::File) -> io::Result<String> {
+    file_stamp(&file.metadata()?)
+}
+
+pub(super) fn path_stamp(path: &std::path::Path) -> io::Result<String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        let file = fs::File::options().read(true).access_mode(0).open(path)?;
+        handle_stamp(&file)
+    }
+    #[cfg(not(windows))]
+    file_stamp(&fs::metadata(path)?)
+}
+
 #[tauri::command(async)]
 pub(crate) fn local_file_stamp(path: String) -> Result<String, String> {
-    fs::metadata(path)
-        .and_then(|meta| file_stamp(&meta))
-        .map_err(|e| e.to_string())
+    path_stamp(std::path::Path::new(&path)).map_err(|e| e.to_string())
 }
 
 #[tauri::command(async)]
@@ -40,7 +78,7 @@ pub(crate) fn read_local_file(
 ) -> Result<Response, String> {
     let read = || -> io::Result<Vec<u8>> {
         let mut file = fs::File::open(&path)?;
-        let opened = file_stamp(&file.metadata()?)?;
+        let opened = handle_stamp(&file)?;
         let changed = || io::Error::other("文件正在保存，请稍后重试");
         if expected_stamp.is_some_and(|s| s != opened) {
             return Err(changed());
@@ -48,7 +86,7 @@ pub(crate) fn read_local_file(
         let mut bytes = Vec::new();
         file.read_to_end(&mut bytes)?;
         // Editors may replace the path with a new inode while this handle is still open.
-        if opened != file_stamp(&fs::metadata(&path)?)? {
+        if opened != path_stamp(std::path::Path::new(&path))? {
             return Err(changed());
         }
         Ok(bytes)
@@ -125,30 +163,4 @@ mod tests {
         };
         assert_eq!(bytes, include_bytes!("../../tests/fixtures/base.docx"));
     }
-}
-
-#[tauri::command]
-pub(crate) async fn preview_original(path: String) -> Result<(), String> {
-    let path = std::fs::canonicalize(path).map_err(|_| "原文件已移动或无法读取")?;
-    if !path.is_file() {
-        return Err("请选择文件".into());
-    }
-    #[cfg(target_os = "macos")]
-    {
-        let status = tauri::async_runtime::spawn_blocking(move || {
-            std::process::Command::new("/usr/bin/qlmanage")
-                .arg("-p")
-                .arg(path)
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status()
-        })
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())?;
-        if status.success() {
-            return Ok(());
-        }
-    }
-    Err("无法打开系统预览".into())
 }

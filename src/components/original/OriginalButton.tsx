@@ -1,14 +1,24 @@
 import { Download, Eye } from 'lucide-react';
 import { useState } from 'react';
+import { isTauriRuntime } from '../../lib/fileIO';
 import type { DocumentVersion } from '../../types/pentim';
-export function OriginalButton({ version, label, snapshot }: { snapshot?: boolean; version: DocumentVersion; label: string }) {
+
+export function OriginalButton({ version, label, snapshot, preview }: {
+  snapshot?: boolean; version: DocumentVersion; label: string; preview: () => void;
+}) {
   const [error, setError] = useState('');
-  async function open() {
+  const desktop = isTauriRuntime();
+  const action = snapshot ? '保存导入快照' : '下载原件';
+  async function save() {
+    if (!version.file) return;
     try {
-      if (version.path && !snapshot) {
-        const { invoke } = await import('@tauri-apps/api/core');
-        await invoke('preview_original', { path: version.path });
-      } else if (version.file) {
+      if (desktop) {
+        const { save } = await import('@tauri-apps/plugin-dialog');
+        const path = await save({ defaultPath: '快照-' + version.name });
+        if (!path) return;
+        const { writeFile } = await import('@tauri-apps/plugin-fs');
+        await writeFile(path, new Uint8Array(await version.file.arrayBuffer()));
+      } else {
         const url = URL.createObjectURL(version.file);
         const link = document.createElement('a');
         link.href = url; link.download = version.name; link.click();
@@ -16,10 +26,15 @@ export function OriginalButton({ version, label, snapshot }: { snapshot?: boolea
       }
     } catch (err) { setError(String(err)); }
   }
-  const action = snapshot ? '保存导入快照' : version.path ? '快速查看原件' : '下载原件';
-  const Icon = version.path && !snapshot ? Eye : Download;
-  return <><button className="original-action" title={action + ' · ' + (version.path ?? version.name)}
-    aria-label={action + ' · ' + label + ' ' + version.name} onClick={open}>
-    <Icon size={14} strokeWidth={1.75} />{action}
-  </button>{error && <small role="alert">{error}</small>}</>;
+  return <div className="original-actions">
+    <button className="original-action" title={'快速查看原件 · ' + (version.path ?? version.name) + '（空格）'}
+      aria-label={'快速查看原件 · ' + label + ' ' + version.name} onClick={preview}>
+      <Eye size={14} strokeWidth={1.75}/>{desktop && <span>快速查看原件</span>}
+    </button>
+    {version.file && (!desktop || snapshot) && <button className="original-action" title={action}
+      aria-label={action + ' · ' + label + ' ' + version.name} onClick={save}>
+      <Download size={14} strokeWidth={1.75}/>{!desktop && <span>{action}</span>}
+    </button>}
+    {error && <small role="alert">{error}</small>}
+  </div>;
 }

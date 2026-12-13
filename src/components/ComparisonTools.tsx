@@ -1,3 +1,4 @@
+import { shortcut } from '../lib/platform';
 import { Popover } from '@base-ui/react/popover';
 import { Switch } from '@base-ui/react/switch';
 import { Search, SlidersHorizontal, ChevronUp, ChevronDown, X } from 'lucide-react';
@@ -55,7 +56,7 @@ export function ComparisonTools({ c, find }: { c: Comparison; find: Find }) {
     c.sourceMode === 'body';
   return (
     <div className="comparison-tools">
-      <button className="picker-trigger" onClick={find.show} aria-label="差异内搜索（⌘F）">
+      <button className="picker-trigger" onClick={find.show} aria-label={'差异内搜索（' + shortcut + 'F）'}>
         <Search size={14} />
         搜索
       </button>

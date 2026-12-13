@@ -1,3 +1,4 @@
+import { childPath, shortcut } from '../../lib/platform';
 import { Switch } from '@base-ui/react/switch';
 import { ChevronRight, File as FileIcon, Folder } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -57,7 +58,7 @@ export function FolderCompare({ sources, initialRows, active, sidebar, onCompare
     try {
       const files = await Promise.all(
         sources.map(async (source) => {
-          if (source.path) return readTauriPath(source.path + '/' + path);
+          if (source.path) return readTauriPath(childPath(source.path, path));
           const file = source.entries?.get(path);
           if (!file) throw new Error(`「${path}」已不可用，请重新选择文件夹`);
           return { ...(await readBrowserFile(file)), displayPath: source.name + '/' + path };
@@ -107,7 +108,7 @@ export function FolderCompare({ sources, initialRows, active, sidebar, onCompare
                 ) : (
                   <FileIcon size={15} strokeWidth={1.75} />
                 )}
-                <FileLabel name={row.path} path={(root.path ?? root.name) + '/' + row.path} />
+                <FileLabel name={row.path} path={childPath(root.path ?? root.name, row.path)} />
                 <span data-kind={row.status}>{labels[row.status]}</span>
                 {row.filePair && <ChevronRight size={14} strokeWidth={1.75} />}
               </>
@@ -174,7 +175,7 @@ export function FolderCompare({ sources, initialRows, active, sidebar, onCompare
             </dd>
             <dt>新比较</dt>
             <dd>
-              <kbd>⌘N</kbd>
+              <kbd>{shortcut}N</kbd>
             </dd>
           </dl>
         </aside>

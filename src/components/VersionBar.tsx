@@ -118,6 +118,7 @@ function VersionPicker({
 }
 
 interface VersionBarProps {
+  preview: (id: string) => void;
   mode: TextCompareMode | 'image';
   versions: DocumentVersion[];
   leftId: string;
@@ -134,6 +135,7 @@ interface VersionBarProps {
 }
 
 export function VersionBar({
+  preview,
   mode,
   versions,
   leftId,
@@ -200,6 +202,7 @@ export function VersionBar({
           })}
         </div>
 
+        <OriginalButton preview={() => preview(baseId)} version={versions.find(v => v.id === baseId)!} label="基准"/>
         <label
           className="ml-auto flex shrink-0 cursor-pointer items-center gap-2 text-[12px] select-none"
           style={{ color: 'var(--text-2)' }}
@@ -228,8 +231,7 @@ export function VersionBar({
   const leftVer = versions.find((v) => v.id === leftId) ?? versions[0];
   const rightVer = versions.find((v) => v.id === rightId) ?? versions[1];
   const unified = mode === 'uni';
-  const snapshot = (v: DocumentVersion) => !!v.path && versions.slice(versions.indexOf(v) + 1).some(other => other.path === v.path);
-  const originals = ['pdf', 'presentation', 'word', 'table'].includes(leftVer.family);
+  const snapshot = (v: DocumentVersion) => !!v.snapshot || !!v.path && versions.slice(versions.indexOf(v) + 1).some(other => other.path === v.path);
   const leftPicker = (
     <VersionPicker versions={versions} selectedId={leftVer.id} otherId={rightVer.id} label="左侧" onSelect={onSelectLeft} />
   );
@@ -272,10 +274,10 @@ export function VersionBar({
     return (
       <div className="pentim-step-corner flex h-[38px] shrink-0 items-center gap-2.5 border-b pl-3.5 pr-5" style={barStyle}>
         {leftPicker}
-        {originals && <OriginalButton snapshot={snapshot(leftVer)} version={leftVer} label="左侧"/>}
+        <OriginalButton preview={() => preview(leftVer.id)} snapshot={snapshot(leftVer)} version={leftVer} label="左侧"/>
         {swap}
         {rightPicker}
-        {originals && <OriginalButton snapshot={snapshot(rightVer)} version={rightVer} label="右侧"/>}
+        <OriginalButton preview={() => preview(rightVer.id)} snapshot={snapshot(rightVer)} version={rightVer} label="右侧"/>
         {shortcuts}
       </div>
     );
@@ -285,7 +287,7 @@ export function VersionBar({
     <div className="relative grid h-[38px] shrink-0 grid-cols-2 border-b" style={barStyle}>
       <div className="flex h-full min-w-0 items-center gap-2 pl-3.5 pr-5">
         {leftPicker}
-        {originals && <OriginalButton snapshot={snapshot(leftVer)} version={leftVer} label="左侧"/>}
+        <OriginalButton preview={() => preview(leftVer.id)} snapshot={snapshot(leftVer)} version={leftVer} label="左侧"/>
         {mode === 'image' && (
           <span className="ml-auto shrink-0 text-[11.5px] tabular-nums"
             style={{ fontFamily: 'var(--mono)', color: 'var(--text-3)' }}>
@@ -304,7 +306,7 @@ export function VersionBar({
           </span>
         )}
         {shortcuts}
-        {originals && <OriginalButton snapshot={snapshot(rightVer)} version={rightVer} label="右侧"/>}
+        <OriginalButton preview={() => preview(rightVer.id)} snapshot={snapshot(rightVer)} version={rightVer} label="右侧"/>
       </div>
     </div>
   );

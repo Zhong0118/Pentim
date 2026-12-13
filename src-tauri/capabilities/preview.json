@@ -1,0 +1,6 @@
+{
+  "identifier": "preview",
+  "description": "Let a standalone document preview close its own window",
+  "windows": ["preview-*"],
+  "permissions": ["core:window:allow-close"]
+}

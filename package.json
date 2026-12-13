@@ -1,8 +1,8 @@
 {
   "name": "pentim",
   "private": true,
-  "version": "0.2.0",
-  "description": "Pentim · 叠迹 — macOS 文件与多版本比较工作台",
+  "version": "0.3.0",
+  "description": "Pentim · 叠迹 — macOS 与 Windows 文件比较工作台",
   "homepage": "https://pentim.moclab.top/",
   "type": "module",
   "engines": {

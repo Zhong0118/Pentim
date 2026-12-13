@@ -1,3 +1,4 @@
+import { pathParts } from '../lib/platform';
 import { useState } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { ArrowLeftRight, History, X } from 'lucide-react';
@@ -26,7 +27,7 @@ function RecentFiles({ entry }: { entry: HistoryEntry }) {
     return <span className="recent-tracked"><History size={15}/><FileLabel name={first.name}/><span>快照对比</span></span>;
   if (entry.versions.length > 2) return <FileLabel name={entry.title} />;
   const name = (source: typeof first) => first.name === second.name && source.path
-    ? source.path.split('/').slice(-2).join('/') : source.name;
+    ? pathParts(source.path).slice(-2).join('/') : source.name;
   return <span className="recent-pair">
     <FileLabel name={name(first)} path={first.path} />
     <ArrowLeftRight size={14} />

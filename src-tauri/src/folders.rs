@@ -1,4 +1,4 @@
-use crate::files::file_stamp;
+use crate::files::{handle_stamp, path_stamp};
 use serde_json::{json, Value};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -26,6 +26,17 @@ fn inventory(root: &Path) -> io::Result<BTreeMap<PathBuf, Entry>> {
             let item = item?;
             let path = dir.join(item.file_name());
             let kind = item.file_type()?;
+            #[cfg(windows)]
+            if kind.is_dir() {
+                use std::os::windows::fs::MetadataExt;
+                if item.metadata()?.file_attributes()
+                    & windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_REPARSE_POINT
+                    != 0
+                {
+                    result.insert(path, Entry::Other);
+                    continue;
+                }
+            }
             let entry = if kind.is_dir() {
                 pending.push(path.clone());
                 Entry::Directory
@@ -35,7 +46,10 @@ fn inventory(root: &Path) -> io::Result<BTreeMap<PathBuf, Entry>> {
                 let meta = item.metadata()?;
                 Entry::File {
                     size: meta.len(),
-                    stamp: file_stamp(&meta)?,
+                    #[cfg(windows)]
+                    stamp: path_stamp(&item.path())?,
+                    #[cfg(not(windows))]
+                    stamp: crate::files::file_stamp(&meta)?,
                 }
             } else {
                 Entry::Other
@@ -55,7 +69,7 @@ fn same_content(
     let mut a = File::open(left)?;
     let mut b = File::open(right)?;
     let changing = || io::Error::other("比较期间文件有变化，请稍后重试");
-    if file_stamp(&a.metadata()?)? != left_stamp || file_stamp(&b.metadata()?)? != right_stamp {
+    if handle_stamp(&a)? != left_stamp || handle_stamp(&b)? != right_stamp {
         return Err(changing());
     }
     let mut x = [0; 65536];
@@ -73,9 +87,7 @@ fn same_content(
             break false;
         }
     };
-    if file_stamp(&fs::metadata(left)?)? != left_stamp
-        || file_stamp(&fs::metadata(right)?)? != right_stamp
-    {
+    if path_stamp(left)? != left_stamp || path_stamp(right)? != right_stamp {
         return Err(changing());
     }
     Ok(equal)
@@ -97,6 +109,10 @@ fn compare(
         let name = path
             .to_str()
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "文件名无法转换为 UTF-8"))?;
+        #[cfg(windows)]
+        let normalized = name.replace('\\', "/");
+        #[cfg(windows)]
+        let name = normalized.as_str();
         let (l, r) = (a.get(path), b.get(path));
         let mut content_stamp = None;
         let status = match (l, r) {
@@ -177,7 +193,13 @@ mod tests {
         let mut scan = |expected_reads: &[&str]| {
             let mut reads = Vec::new();
             let rows = compare(&a, &b, &known, |l, r, ls, rs| {
-                reads.push(l.strip_prefix(&a).unwrap().to_str().unwrap().to_owned());
+                reads.push(
+                    l.strip_prefix(&a)
+                        .unwrap()
+                        .to_str()
+                        .unwrap()
+                        .replace('\\', "/"),
+                );
                 same_content(l, r, ls, rs)
             })
             .unwrap();
@@ -202,7 +224,12 @@ mod tests {
         let mtime = fs::metadata(&amount).unwrap().modified().unwrap();
         let temp = b.join("nested/.save");
         fs::write(&temp, b"120").unwrap();
-        File::open(&temp).unwrap().set_modified(mtime).unwrap();
+        File::options()
+            .write(true)
+            .open(&temp)
+            .unwrap()
+            .set_modified(mtime)
+            .unwrap();
         fs::rename(temp, &amount).unwrap();
         fs::remove_file(b.join("gone")).unwrap();
         fs::write(b.join("nested/new"), []).unwrap();

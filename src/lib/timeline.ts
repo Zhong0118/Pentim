@@ -1,3 +1,4 @@
+import { fileName } from './platform.ts';
 import { createStore, get, promisifyRequest } from 'idb-keyval';
 import type { DocumentVersion } from '../types/pentim';
 import { readBrowserFile } from './fileIO.ts';
@@ -67,7 +68,7 @@ export async function readSnapshot(id: string, path?: string): Promise<DocumentV
   const item = (await snapshots()).find(s => s.id === id);
   const data = item && await get<ArrayBuffer>(id, store);
   if (!item || !data || (path && item.path !== path)) throw new Error('快照已删除，请重新选择跟踪文件或其他快照');
-  const name = item.path.split('/').pop()!;
+  const name = fileName(item.path);
   const version = await readBrowserFile(new File([data], name));
   return { ...version, snapshot: id, path, displayPath: item.path, source: snapshotTime(item.time) };
 }

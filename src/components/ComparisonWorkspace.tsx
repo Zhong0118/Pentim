@@ -23,13 +23,14 @@ const PageDiffView = lazy(() => import('./PageDiffView').then(m => ({ default: m
 const ImageDiffView = lazy(() => import('./ImageDiffView').then(m => ({ default: m.ImageDiffView })));
 
 interface WorkspaceProps {
+  preview: (id: string) => void;
   comparison: Comparison;
   review: Review;
   inspectorOpen: boolean;
   openInspector: () => void;
 }
 
-export function ComparisonWorkspace({ comparison, review, inspectorOpen, openInspector }: WorkspaceProps) {
+export function ComparisonWorkspace({ preview, comparison, review, inspectorOpen, openInspector }: WorkspaceProps) {
   const {
     activeFamily,
     versions,
@@ -61,7 +62,7 @@ export function ComparisonWorkspace({ comparison, review, inspectorOpen, openIns
   return (
     <main className="workspace-shell" data-sidebar={inspectorOpen}>
       <section className="flex min-h-0 min-w-0 flex-col" style={{ background: 'var(--surface)' }}>
-        <VersionBar
+        <VersionBar preview={preview}
           mode={
             redline ? 'uni' : activeFamily === 'table' ? 'split' : activeFamily === 'image' ? 'image' : textMode
           }

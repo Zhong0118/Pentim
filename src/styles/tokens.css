@@ -60,8 +60,8 @@
   --px-blue: #376BF0;
   --px-add: #2A8250;
   --px-del: #C6424E;
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
-  --mono: "SF Mono", ui-monospace, Menlo, monospace;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
   --dur: 160ms;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }

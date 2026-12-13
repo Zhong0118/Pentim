@@ -1,6 +1,8 @@
+import { windows } from './lib/platform';
 import { asFile, asFolder } from './lib/importSources';
 import { lazy, Suspense, useEffect, useCallback, useMemo, useRef, useState } from 'react';
 import { isTauriRuntime } from './lib/fileIO';
+import { openPreview } from './lib/preview';
 import { capture } from './lib/timeline';
 import { RECENT_PRESETS } from './lib/sampleData';
 import { versionLetter } from './components/BrandMarks';
@@ -73,7 +75,18 @@ export function App() {
 
   function newComparison() { imports.reset(); setFolders(null); comparison.goHome(); }
 
+  function preview(id?: string) {
+    const files = view === 'compare' ? versions : imports.stage.flatMap(s => s?.kind === 'file' ? [s.value] : []);
+    const index = files.findIndex(v => v.id === (id ?? (comparison.textMode === 'ov' ? comparison.baseId : comparison.leftVer?.id)));
+    const selected = comparison.pageComparison.selected;
+    const page = view === 'compare' && selected
+      ? files[index] === comparison.rightVer ? selected.rightIndex : selected.leftIndex : 0;
+    void openPreview({ versions: files, index: Math.max(index, 0), page: page ?? 0,
+      sheet: comparison.workbook.sheet?.name }).catch(e => showToast('无法打开预览 · ' + String(e)));
+  }
+
   useAppCommands({
+    preview: view === 'compare' || (view === 'home' && imports.stage.some(s => s?.kind === 'file')) ? preview : undefined,
     inTauri, comparing: view === 'compare', modalOpen: timeline || preferences.settingsOpen || !!importError,
     openSettings, goHome: newComparison, openFile: imports.openFiles,
     paste: imports.paste, stepChange: comparison.stepChange, showToast,
@@ -103,9 +116,9 @@ export function App() {
         <FolderCompare sources={folders} initialRows={folderRows} active={view==='folder'} sidebar={inspectorOpen}
           onCompare={comparison.startCompareWith} onError={setImportError}/>
       </div>}
-      {view==='home' && <HomeView updater={updater} desktop={inTauri} onTimeline={() => setTimeline(true)} history={history} imports={imports} sidebar={inspectorOpen} presets={RECENT_PRESETS}
+      {view==='home' && <HomeView preview={preview} updater={updater} desktop={inTauri} onTimeline={() => setTimeline(true)} history={history} imports={imports} sidebar={inspectorOpen} presets={RECENT_PRESETS}
         onPreset={preset=>comparison.startCompareWith(preset.versions)}/>}
-      {view==='compare' && <Suspense fallback={<div className="flex-1" role="status">正在打开比较…</div>}><ComparisonWorkspace comparison={comparison} review={review} inspectorOpen={inspectorOpen} openInspector={() => setInspectorOpen(true)}/></Suspense>}
+      {view==='compare' && <Suspense fallback={<div className="flex-1" role="status">正在打开比较…</div>}><ComparisonWorkspace preview={preview} comparison={comparison} review={review} inspectorOpen={inspectorOpen} openInspector={() => setInspectorOpen(true)}/></Suspense>}
       {timeline && <Suspense fallback={null}><TimelineDialog path={versions[0]?.path ?? versions[0]?.displayPath}
         close={() => setTimeline(false)} compare={pair => {
           imports.reset(); setFolders(null); comparison.startCompareWith(pair);
@@ -128,7 +141,7 @@ export function App() {
         }
         hintText={view !== 'compare' ? undefined : tracking ? 'A 保留导入快照，切回窗口时刷新 B' : versions.length > 2
           ? textMode === 'ov' ? '点版本名查看两份稿件' : '点版本字母切换右侧文件'
-          : activeFamily !== 'image' ? '⌥↑ / ⌥↓ 跳转改动' : undefined}
+          : activeFamily !== 'image' ? windows ? 'Alt+↑ / Alt+↓ 跳转改动' : '⌥↑ / ⌥↓ 跳转改动' : undefined}
         showAppendPrompt={view === 'compare' && versions.length < 5}
         onAppendVersion={() => imports.openFiles()}
         resolvedTheme={preferences.resolvedTheme}

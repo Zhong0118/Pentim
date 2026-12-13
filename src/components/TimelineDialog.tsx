@@ -1,3 +1,4 @@
+import { fileName } from '../lib/platform';
 import { Dialog } from '@base-ui/react/dialog';
 import { Clock3, Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -52,7 +53,7 @@ export default function TimelineDialog({ path, close, compare }: Props) {
         {!!paths.length && <div className="timeline-source">
           <select aria-label="跟踪文件" value={current} disabled={busy || !!removing.length}
             onChange={e => { setFile(e.target.value); setSelected([]); setError(''); }}>
-            {paths.map(p => <option key={p} value={p}>{p.split('/').pop()} · {p}</option>)}
+            {paths.map(p => <option key={p} value={p}>{fileName(p)} · {p}</option>)}
           </select>
           <button className="link-button" disabled={busy || !!removing.length}
             onClick={() => setRemoving(versions.map(s => s.id))}>清空此文件</button>

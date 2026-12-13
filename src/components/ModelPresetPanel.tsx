@@ -1,3 +1,4 @@
+import { windows } from '../lib/platform';
 import { Button } from '@base-ui/react/button';
 import { useRef, useState } from 'react';
 import { askModel } from '../lib/ai';
@@ -125,7 +126,7 @@ export function ModelPresetPanel({ draft, saved, update, edits, setKey, clearCac
         <Button className="link-button" disabled={draft.presets.length === 1} onClick={remove}>删除此连接</Button>
       </details>
       <p>
-        {desktopVault ? '密钥存入 macOS 钥匙串。' : '浏览器密钥仅在当前页面会话内有效。'}
+        {desktopVault ? windows ? '密钥存入 Windows 凭据管理器。' : '密钥存入 macOS 钥匙串。' : '浏览器密钥仅在当前页面会话内有效。'}
         保存后，审阅使用此连接。
       </p>
       <div className="flex flex-wrap items-center gap-3">
