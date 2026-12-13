@@ -1,6 +1,7 @@
 import { asFile, asFolder } from './lib/importSources';
-import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useCallback, useMemo, useRef, useState } from 'react';
 import { isTauriRuntime } from './lib/fileIO';
+import { capture } from './lib/timeline';
 import { RECENT_PRESETS } from './lib/sampleData';
 import { versionLetter } from './components/BrandMarks';
 import type { FolderRow } from './lib/folders';
@@ -8,6 +9,7 @@ import type { FolderPair } from './lib/importSources';
 import { FolderCompare } from './components/import/FolderCompare';
 import { HomeView } from './components/HomeView';
 import { StatusBar } from './components/StatusBar';
+import { useUpdater } from './components/UpdateCheck';
 import { Toolbar } from './components/Toolbar';
 import { useAppCommands } from './workspace/useAppCommands';
 import { useHistory } from './workspace/useHistory';
@@ -17,6 +19,7 @@ import { usePreferences } from './workspace/usePreferences';
 import { useReview } from './workspace/useReview';
 import { useVersionImport } from './workspace/useVersionImport';
 
+const TimelineDialog = lazy(() => import('./components/TimelineDialog'));
 const ComparisonWorkspace = lazy(() => import('./components/ComparisonWorkspace').then(m => ({ default: m.ComparisonWorkspace })));
 
 const SettingsDialog = lazy(() => import('./components/SettingsDialog').then(m => ({ default: m.SettingsDialog })));
@@ -34,6 +37,7 @@ export function App() {
     toastTimerRef.current = window.setTimeout(() => setToastMsg(null), 1900);
   }, []);
 
+  const updater = useUpdater();
   const preferences = usePreferences(showToast);
   const comparison = useComparison(showToast, preferences.settings.defaultViews);
   const [folders, setFolders] = useState<FolderPair | null>(null);
@@ -44,6 +48,18 @@ export function App() {
   const history = useHistory(comparison, folders);
   const review = useReview(comparison, preferences.settings, preferences.storageState === 'ready', preferences.activatePreset, showToast);
   const { view, versions, activeFamily, textMode } = comparison;
+  const tracking = !!versions[0]?.path && versions.length === 2 && versions[0].path === versions[1].path;
+  const [timeline, setTimeline] = useState(false);
+  const [snapshotError, setSnapshotError] = useState('');
+  const anchor = view === 'compare' && versions[0]?.path ? versions[0].snapshot : undefined;
+  const tracked = anchor && versions[1]?.path === versions[0]?.path ? versions[1] : undefined;
+  useEffect(() => {
+    setSnapshotError('');
+    if (!anchor || !tracked || tracked.file === versions[0]?.file) return;
+    let current = true;
+    capture(tracked, anchor).catch(e => { if (current) setSnapshotError('快照未保存 · ' + String(e)); });
+    return () => { current = false; };
+  }, [anchor, tracked]);
   const refreshStatus = useFileRefresh(inTauri && view === 'compare' && !imports.busy && versions.some(v => v.path),
     comparison.currentSources, comparison.replaceSources, showToast);
   const openSettings = () => preferences.setSettingsOpen(true);
@@ -58,7 +74,7 @@ export function App() {
   function newComparison() { imports.reset(); setFolders(null); comparison.goHome(); }
 
   useAppCommands({
-    inTauri, comparing: view === 'compare', modalOpen: preferences.settingsOpen || !!importError,
+    inTauri, comparing: view === 'compare', modalOpen: timeline || preferences.settingsOpen || !!importError,
     openSettings, goHome: newComparison, openFile: imports.openFiles,
     paste: imports.paste, stepChange: comparison.stepChange, showToast,
   });
@@ -87,13 +103,18 @@ export function App() {
         <FolderCompare sources={folders} initialRows={folderRows} active={view==='folder'} sidebar={inspectorOpen}
           onCompare={comparison.startCompareWith} onError={setImportError}/>
       </div>}
-      {view==='home' && <HomeView desktop={inTauri} history={history} imports={imports} sidebar={inspectorOpen} presets={RECENT_PRESETS}
+      {view==='home' && <HomeView updater={updater} desktop={inTauri} onTimeline={() => setTimeline(true)} history={history} imports={imports} sidebar={inspectorOpen} presets={RECENT_PRESETS}
         onPreset={preset=>comparison.startCompareWith(preset.versions)}/>}
       {view==='compare' && <Suspense fallback={<div className="flex-1" role="status">正在打开比较…</div>}><ComparisonWorkspace comparison={comparison} review={review} inspectorOpen={inspectorOpen} openInspector={() => setInspectorOpen(true)}/></Suspense>}
+      {timeline && <Suspense fallback={null}><TimelineDialog path={versions[0]?.path ?? versions[0]?.displayPath}
+        close={() => setTimeline(false)} compare={pair => {
+          imports.reset(); setFolders(null); comparison.startCompareWith(pair);
+        }}/></Suspense>}
       <StatusBar
-        leftPrimary={imports.ocrProgress ?? refreshStatus ?? (
+        onTimeline={view === 'compare' && versions.some(v => v.snapshot) ? () => setTimeline(true) : undefined}
+        leftPrimary={imports.ocrProgress ?? refreshStatus ?? (snapshotError || toastMsg) ?? (
           view === 'folder' ? '目录对比' : view === 'home'
-            ? imports.busy ? '正在读取版本…' : '就绪 · 单窗口专注一组比较'
+            ? imports.busy ? '正在读取版本…' : '就绪'
             : `自动识别：${versions[0]?.formatLabel ?? '纯文本'}`
         )}
         leftSecondary={
@@ -105,7 +126,7 @@ export function App() {
                 ? `多版本总览 · 基准 ${versionLetter(versions, comparison.baseId)}`
                 : `同组 ${versions.length} 个版本（${versionLetter(versions, comparison.leftVer?.id ?? '')} → ${versionLetter(versions, comparison.rightVer?.id ?? '')}）`
         }
-        hintText={view !== 'compare' ? undefined : versions.length > 2
+        hintText={view !== 'compare' ? undefined : tracking ? 'A 保留导入快照，切回窗口时刷新 B' : versions.length > 2
           ? textMode === 'ov' ? '点版本名查看两份稿件' : '点版本字母切换右侧文件'
           : activeFamily !== 'image' ? '⌥↑ / ⌥↓ 跳转改动' : undefined}
         showAppendPrompt={view === 'compare' && versions.length < 5}
@@ -120,26 +141,14 @@ export function App() {
         <button className="link-button" onClick={() => void preferences.reload()}>重试读取</button>
       </div>}
       {preferences.settingsOpen && preferences.storageState === 'ready' && <Suspense fallback={null}><SettingsDialog
-        open={preferences.settingsOpen}
+        updater={updater} open={preferences.settingsOpen}
         onOpenChange={preferences.setSettingsOpen}
         settings={preferences.settings} clearCache={review.clearCache}
         onSave={preferences.saveSettings}
       /></Suspense>}
 
       {importError && <Suspense fallback={null}><ImportErrorDialog message={importError} close={() => { setImportError(''); imports.dismissError(); }}/></Suspense>}
-      {toastMsg && (
-        <div
-          role="status"
-          className="pointer-events-none fixed bottom-10 left-1/2 z-50 -translate-x-1/2 rounded-[7px] px-3 py-1.5 text-[12px] font-medium"
-          style={{
-            background: 'var(--text)',
-            color: 'var(--surface)',
-            boxShadow: 'var(--shadow-sm)',
-          }}
-        >
-          {toastMsg}
-        </div>
-      )}
+
     </div>
   );
 }

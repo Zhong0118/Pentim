@@ -1,10 +1,13 @@
 import { Menu } from '@base-ui/react/menu';
-import { Copy, Download } from 'lucide-react';
+import { Copy, Download, ListFilter } from 'lucide-react';
 import type { Review } from '../../workspace/useReview';
 
-export function ReportFooter({ review }: { review: Review }) {
+export function ReportFooter({ review, data, toggle }: { review: Review; data: boolean; toggle: () => void }) {
   return (
     <footer className="report-footer">
+      <button aria-pressed={data} onClick={toggle} title={data ? '返回全部审阅改动' : '筛选金额、日期、百分比、单位与数字'}>
+        <ListFilter size={14}/>{data ? '全部改动' : '关键数据'}
+      </button>
       <button disabled={review.reportPending} onClick={review.handleCopySummary}>
         <Copy size={14} />
         复制摘要

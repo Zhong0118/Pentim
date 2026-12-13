@@ -40,10 +40,17 @@ jobs:
           pnpm test
           node --test tests/release/publish.test.mjs
           cargo test --locked --manifest-path src-tauri/Cargo.toml
-      - name: Build and verify the installer
+      - name: Build and sign the installer and update
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         run: |
-          pnpm tauri build --ci --bundles app,dmg --config '{"bundle":{"macOS":{"signingIdentity":"-"}}}'
+          test -n "$TAURI_SIGNING_PRIVATE_KEY"
+          pnpm tauri build --ci --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":true,"macOS":{"signingIdentity":"-"}}}'
+      - name: Verify the installer and test a signed update in a temporary directory
+        run: |
           bash scripts/package-mac-release.sh "$RUNNER_TEMP/pentim-release"
+          PENTIM_UPDATE_DIR="$RUNNER_TEMP/pentim-release" cargo test --locked --manifest-path src-tauri/Cargo.toml --test updater -- --ignored
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Pentim-${{ steps.release.outputs.version }}-arm64

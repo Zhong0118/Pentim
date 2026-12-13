@@ -22,6 +22,7 @@ async function fixture(t, options = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'pentim-publish-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const name = 'Pentim-0.1.10-arm64.dmg';
+  const update = 'Pentim-0.1.10-arm64.app.tar.gz';
   const bytes = 'verified installer';
   const sha = createHash('sha256').update(bytes).digest('hex');
   const calls = join(dir, 'calls');
@@ -29,6 +30,8 @@ async function fixture(t, options = {}) {
     writeFile(join(dir, 'gh'), mockGh, { mode: 0o700 }),
     writeFile(calls, ''),
     writeFile(join(dir, name), bytes),
+    writeFile(join(dir, update), 'signed archive'),
+    writeFile(join(dir, update + '.sig'), options.signature ?? 'test-signature\n'),
     writeFile(join(dir, name + '.sha256'), (options.checksum ?? sha) + '  ' + name + '\n'),
   ]);
   const env = { ...process.env, GITHUB_REPOSITORY: 'fixture/Pentim', PATH: dir + ':' + process.env.PATH,
@@ -42,10 +45,17 @@ test('publish only after all assets upload, with a matching manifest', async t =
   assert.equal(run.status, 0);
   assert.match(run.calls, /release create .*--draft.*\nrelease upload .*\.dmg .*\.dmg\.sha256 pentim-release.json.*\napi .*\nrelease edit .*--draft=false --latest=true/);
   assert.deepEqual(JSON.parse(await readFile(join(run.dir, 'pentim-release.json'))),
-    { version: '0.1.10', sha256: run.sha, bytes: 18 });
+    { version: '0.1.10', sha256: run.sha, bytes: 18, platforms: { 'darwin-aarch64': {
+      url: 'https://github.com/fixture/Pentim/releases/download/v0.1.10/Pentim-0.1.10-arm64.app.tar.gz',
+      signature: 'test-signature',
+    } } });
+  assert.match(run.calls, /release upload .*Pentim-0.1.10-arm64.app.tar.gz Pentim-0.1.10-arm64.app.tar.gz.sig/);
 });
 
 test('corrupt bytes and interrupted uploads cannot publish', async t => {
+  const unsigned = await fixture(t, { signature: '' });
+  assert.notEqual(unsigned.status, 0);
+  assert.equal(unsigned.calls, '');
   const corrupt = await fixture(t, { checksum: '0'.repeat(64) });
   assert.notEqual(corrupt.status, 0);
   assert.equal(corrupt.calls, '');
@@ -62,7 +72,8 @@ test('publishing an older tag keeps the newer release on the website', async t =
 
 test('retry leaves the published assets untouched', async t => {
   const existing = { isDraft: false, isPrerelease: false,
-    assets: ['Pentim-0.1.10-arm64.dmg', 'Pentim-0.1.10-arm64.dmg.sha256', 'pentim-release.json']
+    assets: ['Pentim-0.1.10-arm64.dmg', 'Pentim-0.1.10-arm64.dmg.sha256', 'pentim-release.json',
+      'Pentim-0.1.10-arm64.app.tar.gz', 'Pentim-0.1.10-arm64.app.tar.gz.sig']
       .map(name => ({ name, state: 'uploaded' })) };
   const run = await fixture(t, { existing: JSON.stringify(existing) });
   assert.equal(run.status, 0);

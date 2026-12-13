@@ -32,6 +32,8 @@ export interface DocumentVersion extends BodyStructure {
   id: string;
   /** A new snapshot in the same desktop comparison slot keeps its id. */
   revision?: string;
+  contentHash?: string;
+  snapshot?: string;
   name: string;
   source: string;
   sizeBytes: number;

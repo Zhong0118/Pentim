@@ -3,7 +3,7 @@ import { ExcerptExplanation } from './ExcerptExplanation';
 import { FileLabel } from '../FileLabel';
 import type { PageComparison } from '../../workspace/usePageComparison';
 import type { Review } from '../../workspace/useReview';
-import { MarkButtons, ReviewProgress } from './ReviewControls';
+import { MarkButtons, ReviewComment, ReviewProgress } from './ReviewControls';
 
 interface PageInspectorProps {
   comparison: PageComparison;
@@ -39,7 +39,8 @@ export function PageInspector({ comparison, review }: PageInspectorProps) {
           还有 {comparison.visualPending} 组页面正在核对外观，完成后可导出报告
         </p>}
         {visualFailed > 0 && <p className="mt-1 text-[11.5px] text-[var(--text-2)]">{visualFailed} 组页面未能核对外观，请查看原件</p>}
-        <ReviewProgress total={changes.length} okCount={okCount} doubtCount={doubtCount} />
+        <ReviewProgress current={changes.indexOf(selected)} markAt={i => marks[changes[i].key]} select={i => select(changes[i].key)}
+          total={changes.length} okCount={okCount} doubtCount={doubtCount} />
       </div>
       <div ref={list} className="min-h-0 flex-1 overflow-auto">
         {changes.length === 0 && !comparison.visualPending && (
@@ -66,6 +67,7 @@ export function PageInspector({ comparison, review }: PageInspectorProps) {
                 <MarkButtons mark={marks[page.key]} onToggle={mark => handleToggleMark(page.key, mark)} />
               </div>
             )}
+            {page === selected && <div className="mx-3.5 mb-2"><ReviewComment key={page.key} sig={page.key} review={review}/></div>}
             {page === selected && pageDiff && <div className="page-anchors">
               {pageDiff.changes.map((change,i)=><button key={change.sig} aria-current={i===activeLineChange || undefined}
                 onClick={()=>focusChange(i)}>{change.lineLabel} · {change.addedSnippet || change.removedSnippet}</button>)}

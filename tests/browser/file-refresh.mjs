@@ -106,3 +106,24 @@ test('读取旧稿期间离开比较，延迟完成的刷新不会改动新开�
   assert.doesNotMatch(await page.locator('main').innerText(), /延迟读取的新稿/);
   assert.equal(await page.getByText(/已刷新.*B\.md/).count(), 0);
 });
+
+test('只选一份文件即可跟踪修改，A 保留导入内容，B 切回时更新', async t => {
+  const { page, dir, dialogs, reads, focus, button } = await openDesktop(t);
+  const path = join(dir, '预算.md');
+  await writeFile(path, '预算 8000 元');
+  dialogs.push([path]);
+  await button('选择版本 A 文件').click();
+  await button('跟踪这份文件的修改').click();
+  await page.getByText('已判断 0 / 0', {exact:true}).waitFor();
+  assert.deepEqual(reads, [path]);
+  await writeFile(path, '预算 9200 元');
+  await focus();
+  await page.getByText('已判断 0 / 1', {exact:true}).waitFor();
+  assert.match(await page.locator('.split-cell[data-side=a]').first().textContent(), /8000/);
+  assert.match(await page.locator('.split-cell[data-side=b]').first().textContent(), /9200/);
+  await button('交换左右版本').click();
+  await writeFile(path, '预算 9500 元');
+  await focus();
+  await page.waitForFunction(() => document.querySelector('.split-cell[data-side=a]')?.textContent.includes('9500'));
+  assert.match(await page.locator('.split-cell[data-side=b]').first().textContent(), /8000/);
+});

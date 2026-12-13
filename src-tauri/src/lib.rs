@@ -2,6 +2,7 @@ mod files;
 mod folders;
 mod model;
 mod secrets;
+mod updates;
 
 use files::read_local_file;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -58,6 +59,8 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updates::Installation::default())
         .invoke_handler(tauri::generate_handler![
             read_local_file,
             files::local_file_stamp,
@@ -69,6 +72,8 @@ pub fn run() {
             secrets::delete_preset_secret,
             files::preview_original,
             open_download_page,
+            updates::update_pentim,
+            updates::restart_updated_pentim,
             open_new_compare_window,
             emit_open_settings
         ])

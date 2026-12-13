@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { historyKey, loadRecent, recentEntry, remember, type HistoryEntry } from '../lib/history';
 import type { FolderPair } from '../lib/importSources';
 import type { Comparison } from './useComparison';
+import { forgetReviews } from '../lib/journal';
 import { RECENT_PRESETS } from '../lib/sampleData';
 
 function read(fallback: HistoryEntry[] = []) {
@@ -63,7 +64,7 @@ export function useHistory(c: Comparison, folders: FolderPair | null) {
   }, [view, sources, currentMode, folders, leftId, rightId, baseId]);
   return {
     entries,
-    remove: (id: string) => update((list) => list.filter((e) => e.id !== id)),
-    clear: () => update(() => []),
+    remove: (id: string) => update((list) => { forgetReviews(id); return list.filter((e) => e.id !== id); }),
+    clear: () => update(() => { forgetReviews(); return []; }),
   };
 }

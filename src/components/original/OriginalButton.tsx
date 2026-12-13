@@ -1,11 +1,11 @@
 import { Download, Eye } from 'lucide-react';
 import { useState } from 'react';
 import type { DocumentVersion } from '../../types/pentim';
-export function OriginalButton({ version, label }: { version: DocumentVersion; label: string }) {
+export function OriginalButton({ version, label, snapshot }: { snapshot?: boolean; version: DocumentVersion; label: string }) {
   const [error, setError] = useState('');
   async function open() {
     try {
-      if (version.path) {
+      if (version.path && !snapshot) {
         const { invoke } = await import('@tauri-apps/api/core');
         await invoke('preview_original', { path: version.path });
       } else if (version.file) {
@@ -16,8 +16,8 @@ export function OriginalButton({ version, label }: { version: DocumentVersion; l
       }
     } catch (err) { setError(String(err)); }
   }
-  const action = version.path ? '快速查看原件' : '下载原件';
-  const Icon = version.path ? Eye : Download;
+  const action = snapshot ? '保存导入快照' : version.path ? '快速查看原件' : '下载原件';
+  const Icon = version.path && !snapshot ? Eye : Download;
   return <><button className="original-action" title={action + ' · ' + (version.path ?? version.name)}
     aria-label={action + ' · ' + label + ' ' + version.name} onClick={open}>
     <Icon size={14} strokeWidth={1.75} />{action}

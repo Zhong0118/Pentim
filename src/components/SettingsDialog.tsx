@@ -8,9 +8,10 @@ import { selectedPreset, type Preferences } from '../lib/presets';
 import { viewChoices, viewLabels } from '../lib/preferences';
 import type { DefaultViews } from '../types/pentim';
 import { ChoiceGroup } from './ChoiceGroup';
-import { UpdateCheck } from './UpdateCheck';
+import { UpdateCheck, type useUpdater } from './UpdateCheck';
 
 interface Props {
+  updater: ReturnType<typeof useUpdater>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   settings: Preferences;
@@ -19,7 +20,7 @@ interface Props {
 }
 const familyLabels = { text: '文本', document: '文档', table: '表格', image: '图片' };
 
-export function SettingsDialog({ open, onOpenChange, settings, onSave, clearCache }: Props) {
+export function SettingsDialog({ updater, open, onOpenChange, settings, onSave, clearCache }: Props) {
   const [draft, setDraft] = useState(settings);
   const initial = useRef(settings);
   const [edits, setEdits] = useState<Record<string, string>>({});
@@ -80,7 +81,7 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave, clearCach
             <Tabs.List className="settings-tabs" aria-label="偏好分区">
               <Tabs.Tab value="ai">模型与中转</Tabs.Tab>
               <Tabs.Tab value="views">默认视图</Tabs.Tab>
-              <Tabs.Tab value="appearance">外观</Tabs.Tab>
+              <Tabs.Tab value="appearance">外观与更新</Tabs.Tab>
             </Tabs.List>
             <Tabs.Panel value="ai" className="settings-panel">
               <ModelPresetPanel
@@ -109,7 +110,7 @@ export function SettingsDialog({ open, onOpenChange, settings, onSave, clearCach
                 names={{ system: '跟随系统', light: '浅色', dark: '深色' }}
                 select={(theme) => setDraft({ ...draft, theme })}
               />
-              <UpdateCheck />
+              <UpdateCheck updater={updater} />
             </Tabs.Panel>
           </Tabs.Root>
           {error && (

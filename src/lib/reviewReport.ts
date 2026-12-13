@@ -1,4 +1,5 @@
 import type { Comparison } from '../workspace/useComparison';
+import type { Decision } from './journal';
 import type { ReviewMark } from '../types/pentim';
 import { cellText, changeAddress } from './cellText.ts';
 import { computePairDiff } from './comparison/pairDiff.ts';
@@ -8,11 +9,12 @@ import { isPagedFormat, formatBytes } from './format.ts';
 import { viewLabels } from './preferences.ts';
 import type { ReportItem, ReviewReport } from './report';
 
-export function compileReport(c: Comparison, marks: Record<string, ReviewMark>): ReviewReport {
+export function compileReport(c: Comparison, marks: Record<string, ReviewMark>, decision?: (key: string) => Decision | undefined): ReviewReport {
   const { leftVer: left, rightVer: right } = c;
   const items: ReportItem[] = [];
   function add(key: string, location: string, before: string, after: string, structural = false) {
-    items.push({ key, location, before, after, mark: marks[key], structural });
+    const saved = !structural ? decision?.(key) : undefined;
+    items.push({ key, location, before, after, mark: saved?.mark ?? marks[key], ...(saved?.comment && {comment: saved.comment}), structural });
   }
   const versions =
     c.textMode === 'ov' ? c.sources : [left, right].flatMap((v) => c.sources.filter((s) => s.id === v?.id));

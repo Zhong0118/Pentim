@@ -1,3 +1,6 @@
+import { useEffect, useRef, useState } from 'react';
+import { KeyDataInspector } from './inspector/KeyDataInspector';
+import { versionLetter } from './BrandMarks';
 import { ReportFooter } from './inspector/ReportFooter';
 import { isPagedFormat } from '../lib/format';
 import type { ImageStats } from '../types/pentim';
@@ -42,6 +45,8 @@ function InspectorBody({ comparison, review }: InspectorProps) {
     rightVer?.revision ?? rightVer?.id, tableText?.[0].id, options]);
   return (
     <PairInspector key={scope}
+      left={versionLetter(comparison.versions, leftVer.id)}
+      right={versionLetter(comparison.versions, rightVer.id)}
       diff={comparison.pairDiff}
       filter={comparison.filter}
       onFilterChange={comparison.changeFilter}
@@ -51,12 +56,20 @@ function InspectorBody({ comparison, review }: InspectorProps) {
       marks={review.marks}
       onToggleMark={review.handleToggleMark}
       review={review}
-      onJumpNextUnjudged={review.handleJumpNextUnjudged}
     />
   );
 }
 
 export function Inspector(props:InspectorProps) {
+  const [data, setData] = useState(false);
+  const main = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!data) main.current?.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest' });
+  }, [data]);
   if (props.comparison.activeFamily==='image') return <ImageInspector imageStats={props.imageStats}/>;
-  return <aside className="review-sidebar"><InspectorBody {...props}/><ReportFooter review={props.review}/></aside>;
+  return <aside className="review-sidebar">
+    <div className="review-main" ref={main} hidden={data}><InspectorBody {...props}/></div>
+    {data && <KeyDataInspector c={props.comparison} review={props.review}/>}
+    <ReportFooter review={props.review} data={data} toggle={() => setData(!data)}/>
+  </aside>;
 }

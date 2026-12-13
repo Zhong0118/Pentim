@@ -1,3 +1,4 @@
+import { History } from 'lucide-react';
 import type { ThemePref } from '../types/pentim';
 import { PixelMiniMark } from './BrandMarks';
 
@@ -5,6 +6,7 @@ interface StatusBarProps {
   leftPrimary: string;
   leftSecondary: string;
   hintText?: string;
+  onTimeline?: () => void;
   showAppendPrompt: boolean;
   onAppendVersion?: () => void;
   resolvedTheme: 'light' | 'dark';
@@ -15,7 +17,7 @@ interface StatusBarProps {
 export function StatusBar({
   leftPrimary,
   leftSecondary,
-  hintText,
+  hintText, onTimeline,
   showAppendPrompt,
   onAppendVersion,
   resolvedTheme,
@@ -47,6 +49,7 @@ export function StatusBar({
       {hintText && <span className="hidden truncate md:inline">{hintText}</span>}
 
       <div className="ml-auto flex shrink-0 items-center gap-2.5">
+        {onTimeline && <button className="link-button" onClick={onTimeline}><History size={14} strokeWidth={1.75}/>版本时间线</button>}
         {showAppendPrompt && onAppendVersion && (
           <button
             type="button"

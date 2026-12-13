@@ -1,3 +1,4 @@
+import { MessageSquare } from 'lucide-react';
 import type { DiffChange, ReviewMark } from '../../types/pentim';
 import { MarkButtons } from './ReviewControls';
 
@@ -6,16 +7,18 @@ const KIND_GLYPH = { m: '~', a: '+', d: '−' } as const;
 
 interface ChangeItemProps {
   change: DiffChange;
+  location: string;
   selected: boolean;
   mark?: ReviewMark;
   semanticTag?:string;
+  hasComment?: boolean;
   explanation?: React.ReactNode;
   onSelect: () => void;
   onToggleMark: (mark: ReviewMark) => void;
 }
 
 export function ChangeItem({
-  change: ch, selected: isSel, mark, explanation, semanticTag, onSelect, onToggleMark,
+  change: ch, location, selected: isSel, mark, hasComment, explanation, semanticTag, onSelect, onToggleMark,
 }: ChangeItemProps) {
   const symStyle =
     ch.kind === 'a'
@@ -61,14 +64,15 @@ export function ChangeItem({
               : ch.changeTag === 'rewrite' ? '整行改写' : KIND_LABEL[ch.kind]}
           </span>
           <span
-            className="text-[11px]"
+            className="min-w-0 truncate text-[11px]" title={location}
             style={{ fontFamily: 'var(--mono)', color: 'var(--text-3)' }}
           >
-            {ch.lineLabel}
+            {location}
           </span>
+          {hasComment && <MessageSquare size={13} strokeWidth={1.75} aria-label="含批注" className="shrink-0 text-[var(--blue-ink)]"/>}
           {mark && (
             <span
-              className="ml-auto text-[11px]"
+              className="ml-auto shrink-0 text-[11px]"
               style={{
                 color: mark === 'ok' ? 'var(--add-ink)' : 'var(--warn-ink)',
               }}

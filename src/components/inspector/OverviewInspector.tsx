@@ -2,7 +2,7 @@ import { DisagreementSummary } from './DisagreementSummary';
 import type { Review } from '../../workspace/useReview';
 import type { DocumentVersion, OverviewResult, OverviewRow, ReviewMark } from '../../types/pentim';
 import { VersionTag, renderMarkdownLine, versionLetter } from '../BrandMarks';
-import { MarkButtons, ReviewProgress } from './ReviewControls';
+import { MarkButtons, ReviewComment, ReviewProgress } from './ReviewControls';
 
 interface OverviewInspectorProps {
   review:Review; jump:(key:string)=>void;
@@ -44,7 +44,8 @@ export function OverviewInspector({
             已判断 {judgedCount} / {changedRows.length}
           </span>
         </div>
-        <ReviewProgress total={changedRows.length} okCount={okCount} doubtCount={doubtCount} />
+        <ReviewProgress current={row ? changedRows.indexOf(row) : -1} markAt={i => marks[changedRows[i].reviewKey]} select={i => jump(changedRows[i].key)}
+          total={changedRows.length} okCount={okCount} doubtCount={doubtCount} />
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3.5">
@@ -135,6 +136,7 @@ export function OverviewInspector({
                 <MarkButtons mark={marks[row.reviewKey]} onToggle={mark => onToggleMark(row.reviewKey, mark)} />
               </div>
             )}
+            {row.changed && <ReviewComment key={row.reviewKey} sig={row.reviewKey} review={review}/>}
           </>
         ) : (
           <div className="text-[12.5px]" style={{ color: 'var(--text-3)' }}>

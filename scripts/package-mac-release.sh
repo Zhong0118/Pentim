@@ -30,6 +30,11 @@ codesign --verify --deep --strict "$app"
 
 mkdir -p "$destination"
 cp "$image" "$destination/$filename"
+archive="src-tauri/target/release/bundle/macos/Pentim.app.tar.gz"
+update="Pentim-${version}-arm64.app.tar.gz"
+[[ -s "$archive" && -s "$archive.sig" ]]
+cp "$archive" "$destination/$update"
+cp "$archive.sig" "$destination/$update.sig"
 cd "$destination"
 shasum -a 256 "$filename" > "$filename.sha256"
 shasum -a 256 -c "$filename.sha256"

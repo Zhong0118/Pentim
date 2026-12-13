@@ -11,6 +11,9 @@ importers:
       '@base-ui/react':
         specifier: ^1.9.0
         version: 1.9.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@noble/hashes':
+        specifier: 2.5.0
+        version: 2.5.0
       '@office-kit/pptx':
         specifier: 0.30.0
         version: 0.30.0
@@ -38,6 +41,9 @@ importers:
       docx-preview:
         specifier: 0.4.1
         version: 0.4.1
+      idb-keyval:
+        specifier: 6.3.0
+        version: 6.3.0
       jszip:
         specifier: 3.10.2
         version: 3.10.2
@@ -243,6 +249,10 @@ packages:
   '@napi-rs/canvas@1.2.1':
     resolution: {integrity: sha512-dTFJYKi4eE9Yr9FlLi7hN/Q+15VVmpnA1HrKkTzGQuWiVw5MWBL2reLXAaXUMENmzKxtlqYCtCp1NIeQqx+uEA==}
     engines: {node: '>= 10'}
+
+  '@noble/hashes@2.5.0':
+    resolution: {integrity: sha512-SJV8dKyHXdSX3YveupF9LGoP5fzCZVsB0uC9m30zc0b3/K6yElQq4VKAaCnw06yr2/sznoE7FrBBFRVtiUi7nA==}
+    engines: {node: '>= 20.19.0'}
 
   '@office-kit/pptx-preview@0.23.0':
     resolution: {integrity: sha512-s1QYbJ0muIHLVPWrJ9k6QyZGonSPm7qgsz2sBDh4HmA68y/ST+Ov1H7jSTcpypYFh18BN3mCyFn/5AorbKsLmg==}
@@ -1464,6 +1474,8 @@ snapshots:
       '@napi-rs/canvas-win32-arm64-msvc': 1.2.1
       '@napi-rs/canvas-win32-x64-msvc': 1.2.1
     optional: true
+
+  '@noble/hashes@2.5.0': {}
 
   '@office-kit/pptx-preview@0.23.0(@office-kit/pptx@0.30.0)':
     dependencies:

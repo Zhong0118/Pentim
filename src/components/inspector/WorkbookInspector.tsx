@@ -2,7 +2,7 @@ import { ExcerptExplanation } from './ExcerptExplanation';
 import { FileLabel } from '../FileLabel';
 import type { Review } from '../../workspace/useReview';
 import { cellText, changeAddress, type WorkbookComparison } from '../../workspace/useWorkbookComparison';
-import { MarkButtons, ReviewProgress } from './ReviewControls';
+import { MarkButtons, ReviewComment, ReviewProgress } from './ReviewControls';
 
 export function WorkbookInspector({ comparison, review }: { comparison: WorkbookComparison; review: Review }) {
   const { sheet, active, reviewKey } = comparison;
@@ -22,7 +22,8 @@ export function WorkbookInspector({ comparison, review }: { comparison: Workbook
           <strong>单元格审阅</strong>
           <span className="text-[var(--text-2)]">本表已判断 {counts.ok + counts.doubt} / {sheet.changes.length}</span>
         </div>
-        <ReviewProgress total={sheet.changes.length} okCount={counts.ok} doubtCount={counts.doubt} />
+        <ReviewProgress current={comparison.index} markAt={i => marks[reviewKey(sheet.name, sheet.changes[i])]} select={comparison.selectChange}
+          total={sheet.changes.length} okCount={counts.ok} doubtCount={counts.doubt} />
       </div>
       <div className="min-h-0 flex-1 overflow-auto p-3.5">
         {active && key ? (
@@ -37,6 +38,7 @@ export function WorkbookInspector({ comparison, review }: { comparison: Workbook
             <div className="flex gap-2">
               <MarkButtons mark={marks[key]} onToggle={mark => handleToggleMark(key, mark)} />
             </div>
+            <ReviewComment key={key} sig={key} review={review}/>
             <ExcerptExplanation review={review} left={cellText(active.before)} right={cellText(active.after)}/>
           </>
         ) : <p className="text-[var(--text-2)]">本表没有待审阅的单元格</p>}

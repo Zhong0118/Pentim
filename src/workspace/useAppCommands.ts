@@ -21,7 +21,7 @@ function isEditable(target: EventTarget | null) {
 export function useAppCommands(commands: AppCommands) {
   const { inTauri } = commands;
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    if (commands.modalOpen) return;
+    if (commands.modalOpen || document.querySelector('[aria-modal="true"]')) return;
     if (event.metaKey || event.ctrlKey) {
       switch (event.key.toLowerCase()) {
         case ',':

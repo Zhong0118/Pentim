@@ -132,6 +132,11 @@ export function useComparison(showToast: (message: string) => void, defaults: De
     [pairDiff, filter],
   );
 
+  const focusOverview = useCallback((key: string) => {
+    setSelectedOvKey(key);
+    setOverviewFocus(prev => ({key, tick: (prev?.tick ?? 0) + 1}));
+  }, []);
+
   const stepChange = useCallback(
     (delta: 1 | -1) => {
       if (textMode === 'ov' && overview) {
@@ -144,7 +149,7 @@ export function useComparison(showToast: (message: string) => void, defaults: De
               ? 0
               : changed.length - 1
             : Math.max(0, Math.min(changed.length - 1, curIdx + delta));
-        setSelectedOvKey(changed[nextIdx].key);
+        focusOverview(changed[nextIdx].key);
         return;
       }
 
@@ -158,7 +163,7 @@ export function useComparison(showToast: (message: string) => void, defaults: De
           : Math.max(0, Math.min(visibleChanges.length - 1, pos + delta));
       jumpToChange(visibleChanges[nextPos].index, true);
     },
-    [textMode, overview, selectedOvKey, visibleChanges, activeChangeIdx, jumpToChange],
+    [textMode, overview, selectedOvKey, visibleChanges, activeChangeIdx, jumpToChange, focusOverview],
   );
 
   const handleSwapCompare = () => {
@@ -280,7 +285,7 @@ export function useComparison(showToast: (message: string) => void, defaults: De
     versions, leftVer, rightVer, baseId, activeFamily, selectBase,
     handleSelectSide, handleSwapCompare, handleJumpFromOverview,
     textMode, changeTextMode, imageMode, setImageMode, onlyChanged, setOnlyChanged,
-    overviewFocus, focusOverview(key:string){setSelectedOvKey(key);setOverviewFocus(prev=>({key,tick:(prev?.tick??0)+1}));},
+    overviewFocus, focusOverview,
     tableText, pairDiff, overview, selectedOverviewRow, setSelectedOvKey, overviewScrollRef,
     filter, changeFilter, activeChangeIdx, flashNonce, jumpToChange, pageComparison,
     inspectorReveal, selectFromWord(index: number) {

@@ -1,6 +1,6 @@
 import type { FormatFamily } from '../types/pentim';
 
-export type HistorySource = { name: string; path?: string; family: FormatFamily | 'folder' };
+export type HistorySource = { name: string; path?: string; snapshot?: string; family: FormatFamily | 'folder' };
 export interface HistorySelection {
   left: number;
   right: number;
@@ -22,8 +22,8 @@ export function recentEntry(
   opened = Date.now(),
   selection?: HistorySelection,
 ): HistoryEntry {
-  const versions = sources.map(({ name, path, family }) => ({ name, path, family }));
-  const id = JSON.stringify(versions.map((v) => JSON.stringify([v.family, v.path || v.name])).sort());
+  const versions = sources.map(({ name, path, family, snapshot }) => ({ name, path, family, ...(snapshot && { snapshot }) }));
+  const id = JSON.stringify(versions.map((v) => JSON.stringify([v.family, v.path || v.snapshot || v.name])).sort());
   const valid =
     selection &&
     [selection.left, selection.right, selection.base].every(
@@ -58,6 +58,7 @@ export function loadRecent(raw: string | null): HistoryEntry[] {
             v &&
             typeof v.name === 'string' &&
             ['folder', 'text', 'word', 'presentation', 'pdf', 'image', 'table'].includes(v.family) &&
+            (v.snapshot === undefined || (typeof v.snapshot === 'string' && /^[a-f0-9-]{36}$/.test(v.snapshot))) &&
             (v.path === undefined || typeof v.path === 'string'),
         )
       )

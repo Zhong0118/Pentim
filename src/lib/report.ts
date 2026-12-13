@@ -9,6 +9,7 @@ export interface ReportItem {
   mark?: ReviewMark;
   structural?: boolean;
   note?: string;
+  comment?: string;
 }
 export interface ReviewReport {
   title: string;
@@ -42,6 +43,8 @@ export function renderSummary(report: ReviewReport) {
     if (!details.length) lines.push('（无）');
     for (const i of details) lines.push(`· ${i.location} · ${i.before} → ${i.after}`);
   }
+  const comments = report.items.filter(i => i.comment);
+  if (comments.length) lines.push('批注', ...comments.map(i => '· ' + i.location + ' · ' + i.comment));
   return lines.join('\n');
 }
 
@@ -82,6 +85,7 @@ export function renderMarkdown(report: ReviewReport) {
       '',
       fenced(item.after),
     );
+    if (item.comment) out.push('', '人工批注', '', fenced(item.comment));
     if (item.note) out.push('', 'AI 解读（已缓存 · 仅供参考）', '', fenced(item.note));
   }
   return out.join('\n') + '\n';
@@ -100,6 +104,7 @@ export function renderHtml(report: ReviewReport, palette = '') {
         '</span></pre><h3>修订</h3><pre class="after"><span>' +
         html(i.after) +
         '</span></pre>' +
+        (i.comment ? '<h3>人工批注</h3><pre>' + html(i.comment) + '</pre>' : '') +
         (i.note ? '<h3>AI 解读（已缓存 · 仅供参考）</h3><pre>' + html(i.note) + '</pre>' : '') +
         '</section>',
     )

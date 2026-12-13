@@ -6,7 +6,7 @@ import { scheduleRefresh } from './focusRefresh';
 function followedFiles(versions: DocumentVersion[]) {
   const files = new Map<string, DocumentVersion>();
   for (const version of versions) {
-    if (version.path && version.file) files.set(version.path, version);
+    if (version.path && version.file && !version.snapshot) files.set(version.path, version);
   }
   return files;
 }

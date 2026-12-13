@@ -1,4 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { capture, readSnapshot } from '../lib/timeline';
+import { readTauriPath } from '../lib/fileIO';
 import { matchingExtensions } from '../lib/format';
 import { clipboardCandidates } from '../lib/clipboardImport';
 import { compareFolders, type FolderRow, pickBrowserDirectory } from '../lib/folders';
@@ -175,6 +177,23 @@ export function useVersionImport(
   return {
     stage,
     resume: () => enterIfReady(draft.current),
+    async trackFile() {
+      const items = draft.current.filter(Boolean);
+      const first = items[0];
+      if (busy || items.length !== 1 || first?.kind !== 'file' || !first.value.path) return;
+      const batch = session.current;
+      setBusy(true);
+      try {
+        const snapshot = await capture(first.value);
+        if (batch === session.current) comparison.startCompareWith([
+          { ...first.value, snapshot }, { ...first.value, id: crypto.randomUUID() },
+        ]);
+      } catch (error) {
+        if (batch === session.current) onError('无法保存跟踪起点 · ' + String(error));
+      } finally {
+        if (batch === session.current) setBusy(false);
+      }
+    },
     dismissError() {
       const batch = session.current;
       if (!batch.awaitingDismissal) return;
@@ -188,6 +207,15 @@ export function useVersionImport(
       batch.pending++;
       setBusy(true);
       try {
+        if (inTauri && entry.versions.some(v => v.snapshot)) {
+          const versions = await Promise.all(entry.versions.map(async v => {
+            if (v.snapshot) return readSnapshot(v.snapshot, v.path);
+            if (v.path) return readTauriPath(v.path);
+            throw new Error('这组比较包含未保存的版本，请重新选择');
+          }));
+          if (batch === session.current) comparison.startCompareWith(versions, entry.view, entry.selection);
+          return;
+        }
         const items = await reopenRecent(entry, inTauri, async paths => readImport([], 'next', await nativeCandidates(paths), message => {
           if (batch === session.current) setOcrProgress(message);
         }));

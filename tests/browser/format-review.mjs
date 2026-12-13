@@ -33,7 +33,13 @@ test('Excel 切稿和交换左右按共有稿物理地址定位，目标消失�
   }
   await tab('跟进').click();
   await btn('B3 → B2').click(); // A/B · 乙
+  await btn('存疑').click();
+  await btn('下一处未判断').click();
+  await selected('跟进', 'B2 → B3');
+  await btn('下一处存疑').click();
+  await selected('跟进', 'B3 → B2');
   await btn('认可').click();
+  assert.ok(await btn('下一处存疑').isDisabled());
   await btn('切换到版本 C').click();
   await selected('跟进', 'B3'); // A/C
   assert.deepEqual(await page.locator('aside dd').allTextContents(), ['文本 · A', '文本 · C']);
@@ -90,6 +96,11 @@ test('PDF 未打开的视觉改动进入筛选与导出，透明及不同大小�
     await page.getByRole('switch',{name:'只看有改动页'}).click();
     await page.locator('.review-sidebar button').filter({hasText:'视觉差异 10%'}).click();
     assert.match(await page.locator('.section-picker').innerText(),/第 3 页 → 第 3 页/);
+    await button('存疑').click();
+    await button('下一处未判断').click();
+    assert.match(await page.locator('.section-picker').innerText(), /第 1 页 → 第 1 页/);
+    await button('下一处存疑').click();
+    assert.match(await page.locator('.section-picker').innerText(), /第 3 页 → 第 3 页/);
     await button('认可').click();
     const html = await report('独立 HTML（.html）');
     assert.match(html,/已判断 1 \/ 2 · 认可 1/);

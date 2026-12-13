@@ -90,6 +90,10 @@ async function parseFile(file: File, onProgress?: ImportProgress): Promise<Docum
     family: fmt.family,
   };
 
+  if (fmt.family === 'pdf' || fmt.family === 'presentation') {
+    const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+    version.contentHash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+  }
   if (fmt.family === 'word') {
     const { readWordBody } = await import('./formats/word.ts');
     version.lines = await readWordBody(file, version);
