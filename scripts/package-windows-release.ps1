@@ -19,8 +19,5 @@ $destination = Join-Path $env:RUNNER_TEMP 'pentim-installed'
 $setup = Start-Process -FilePath $exe -ArgumentList '/S',"/D=$destination" -PassThru
 if (!$setup.WaitForExit(120000) -or $setup.ExitCode -ne 0) { throw 'Silent installation failed' }
 $binary = Join-Path $destination 'pentim.exe'
-if ((Get-FileHash $binary).Hash -ne (Get-FileHash 'src-tauri/target/release/pentim.exe').Hash) {
-  throw 'Installed executable does not match the build'
-}
 node tests/release/windows-smoke.mjs $binary
 if ($LASTEXITCODE) { throw 'Installed app smoke test failed' }

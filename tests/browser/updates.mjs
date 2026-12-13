@@ -83,3 +83,24 @@ test('桌面端只在点击后下载，验签失败可重试，安装后等待�
   await button('立即重启').click();
   assert.equal(await page.evaluate(() => window.requests.at(-1)), 'restart_updated_pentim');
 });
+
+test('Windows 更新在验签后等待确认再启动安装程序', async t => {
+  const {page, button} = await openDesktop(t);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'userAgent', {value: 'Windows NT 10.0'}));
+  await page.reload();
+  await button('检查并更新').waitFor();
+  await page.evaluate(() => {
+    const api = window.__TAURI_INTERNALS__, invoke = api.invoke;
+    window.requests = [];
+    api.invoke = async (cmd, args) => {
+      if (cmd !== 'update_pentim' && cmd !== 'restart_updated_pentim') return invoke(cmd, args);
+      window.requests.push(cmd);
+      return '99.0.0';
+    };
+  });
+  await button('检查并更新').click();
+  await page.getByText(/已下载并验签/).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.requests), ['update_pentim']);
+  await button('安装并重启').click();
+  assert.deepEqual(await page.evaluate(() => window.requests), ['update_pentim','restart_updated_pentim']);
+});

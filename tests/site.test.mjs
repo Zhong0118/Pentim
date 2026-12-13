@@ -37,6 +37,19 @@ test('官网模板构建与动态入口共同提供子域名页面、下载跳�
     assert.equal(pinned.code, 307);
     assert.equal(pinned.headers.Location, `https://github.com/Zhong0118/Pentim/releases/download/v0.1.3/${file}`);
   }
+  assert.doesNotMatch(page.body, /x64-setup/);
+  assert.equal((await request({ file: 'latest.exe' })).code, 404);
+  const exe = 'Pentim-0.3.0-x64-setup.exe';
+  const url = 'https://github.com/Zhong0118/Pentim/releases/download/v0.3.0/' + exe;
+  const fetcher = async () => Response.json({ ...release, version: '0.3.0',
+    platforms: { 'windows-x86_64': { ...release, url, signature: 'signed' } } });
+  const desktop = await request({ fetcher });
+  for (const suffix of ['', '.sha256']) {
+    assert.ok(desktop.body.includes(`href="https://pentim.moclab.top/downloads/${exe}${suffix}"`));
+    assert.equal((await request({ fetcher, file: 'latest.exe' + suffix })).headers.Location, '/downloads/' + exe + suffix);
+    assert.equal((await request({ file: exe + suffix })).headers.Location, url + suffix);
+  }
+  assert.equal((await request({ file: 'Pentim-0.3.0-x64-setup.exe.bat' })).code, 404);
   const prefix = await request({ range: 'bytes=0-131071' });
   assert.equal(prefix.code, 206);
   assert.match(prefix.headers['Content-Range'], /^bytes 0-131071\//);

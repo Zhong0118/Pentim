@@ -1,7 +1,7 @@
 import type { DocumentVersion } from '../types/pentim';
 import { isTauriRuntime } from './fileIO.ts';
 
-export type PreviewData = { versions: DocumentVersion[]; index: number; page: number; sheet?: string };
+export type PreviewData = { versions: DocumentVersion[]; index: number; slots?: number[]; page: number; sheet?: string };
 type Encoded = Omit<DocumentVersion, 'file'> & { bytes?: ArrayBuffer; mime?: string };
 type Message = Omit<PreviewData, 'versions'> & { versions: Encoded[] };
 

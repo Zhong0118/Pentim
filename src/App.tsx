@@ -81,7 +81,8 @@ export function App() {
     const selected = comparison.pageComparison.selected;
     const page = view === 'compare' && selected
       ? files[index] === comparison.rightVer ? selected.rightIndex : selected.leftIndex : 0;
-    void openPreview({ versions: files, index: Math.max(index, 0), page: page ?? 0,
+    const slots = view === 'home' ? imports.stage.flatMap((s, i) => s?.kind === 'file' ? [i] : []) : undefined;
+    void openPreview({ versions: files, slots, index: Math.max(index, 0), page: page ?? 0,
       sheet: comparison.workbook.sheet?.name }).catch(e => showToast('无法打开预览 · ' + String(e)));
   }
 

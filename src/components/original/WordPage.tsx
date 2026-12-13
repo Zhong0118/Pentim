@@ -8,6 +8,7 @@ import { mapWordLines, markWordEdits, wordChangeBoxes, type WordLines } from './
 const frameHtml = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; font-src data: blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><body style="margin:0"></body>`;
 interface Props {
   version: DocumentVersion;
+  standalone?: boolean;
   changed: Set<number>;
   active: number | null;
   contextLine: number | null;
@@ -19,6 +20,7 @@ interface Props {
 }
 export function WordPage({
   version,
+  standalone,
   changed,
   active,
   contextLine,
@@ -50,6 +52,12 @@ export function WordPage({
         ignoreLastRenderedPageBreak: false,
       });
       if (!live) return;
+      if (standalone) {
+        for (const page of root.querySelectorAll<HTMLElement>('section.docx')) {
+          if (!page.style.paddingLeft && !page.style.paddingTop) page.style.padding = '36pt';
+          if (!page.style.minHeight && !page.style.height) page.style.minHeight = '560pt';
+        }
+      }
       for (const link of root.querySelectorAll('a[href]')) link.removeAttribute('href');
       const mapping = mapWordLines(root, version.lines ?? []);
       const paint = doc.createElement('style');
@@ -78,7 +86,7 @@ export function WordPage({
       onLayout(null);
       root.remove();
     };
-  }, [doc, version, side, onLayout]);
+  }, [doc, version, side, onLayout, standalone]);
   useEffect(() => {
     const frame = ref.current, root = doc?.body.firstElementChild as HTMLElement | null;
     const first = root?.querySelector<HTMLElement>('section');
@@ -93,10 +101,15 @@ export function WordPage({
       setBoxes(wordChangeBoxes(mapped, changed, frame.clientWidth, frame.clientHeight));
     };
     resize();
-    const observer = new ResizeObserver(resize);
+    // Changing the observed iframe height inside the callback causes a WebKit resize loop.
+    let pending = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(pending);
+      pending = requestAnimationFrame(resize);
+    });
     observer.observe(frame);
     observer.observe(root);
-    return () => { observer.disconnect(); clearEdits(); };
+    return () => { observer.disconnect(); cancelAnimationFrame(pending); clearEdits(); };
   }, [doc, mapped, changed, edits]);
   const scrollToSelection = useEffectEvent(() => {
     const line = active ?? contextLine;
