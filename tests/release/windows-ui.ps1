@@ -48,7 +48,9 @@ try {
   $main = (Get-PentimWindows | Select-Object -First 1).Current.NativeWindowHandle
   Invoke-PentimButton $sample
   Invoke-PentimButton (Wait-PentimElement '快速查看原件 · 左侧')
-  $null = Wait-PentimElement 'Ctrl\+滚轮缩放' $main
+  # WebView2 can expose adjacent text runs as distinct UI Automation nodes.
+  $null = Wait-PentimElement 'Ctrl\+' $main
+  $null = Wait-PentimElement '滚轮缩放' $main
   $null = Wait-PentimElement '给开发者用的文件比较工具' $main
   $next = Wait-PentimElement '^B$' $main
   $toggle = $null
