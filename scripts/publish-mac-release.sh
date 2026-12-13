@@ -11,7 +11,11 @@ update="Pentim-$version-arm64.app.tar.gz"
 win="Pentim-$version-x64-setup.exe"
 [[ -s "$win" && -s "$win.sig" ]] || { echo 'Missing signed Windows installer' >&2; exit 1; }
 win_digest=$(shasum -a 256 "$win" | cut -d' ' -f1)
-[[ $(cat "$win.sha256") == "$win_digest  $win" ]] || { echo 'Windows checksum mismatch' >&2; exit 1; }
+# PowerShell writes a CRLF line ending. Validate the whole record, then use LF
+# for the published checksum so shasum can read it on either platform.
+win_record=$(cat "$win.sha256")
+[[ ${win_record%$'\r'} == "$win_digest  $win" ]] || { echo 'Windows checksum mismatch' >&2; exit 1; }
+printf '%s  %s\n' "$win_digest" "$win" > "$win.sha256"
 [[ -s "$update" && -s "$update.sig" ]] || { echo 'Missing signed update' >&2; exit 1; }
 digest=$(shasum -a 256 "$file" | cut -d' ' -f1)
 [[ $(cat "$file.sha256") == "$digest  $file" ]] || { echo 'Installer checksum mismatch' >&2; exit 1; }

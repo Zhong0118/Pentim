@@ -33,7 +33,7 @@ async function fixture(t, options = {}) {
     writeFile(join(dir, name), bytes),
     writeFile(join(dir, win), bytes),
     writeFile(join(dir, win + '.sig'), options.winSignature ?? 'win-signature'),
-    writeFile(join(dir, win + '.sha256'), (options.winChecksum ?? sha) + '  ' + win + '\n'),
+    writeFile(join(dir, win + '.sha256'), (options.winChecksum ?? sha) + '  ' + win + (options.lineEnding ?? '\r\n')),
     writeFile(join(dir, update), 'signed archive'),
     writeFile(join(dir, update + '.sig'), options.signature ?? 'test-signature\n'),
     writeFile(join(dir, name + '.sha256'), (options.checksum ?? sha) + '  ' + name + '\n'),
@@ -47,6 +47,8 @@ async function fixture(t, options = {}) {
 test('publish only after all assets upload, with a matching manifest', async t => {
   const run = await fixture(t);
   assert.equal(run.status, 0);
+  const win = 'Pentim-0.1.10-x64-setup.exe';
+  assert.equal(await readFile(join(run.dir, win + '.sha256'), 'utf8'), run.sha + '  ' + win + '\n');
   assert.match(run.calls, /release create .*--draft.*\nrelease upload .*\.dmg .*\.dmg\.sha256 pentim-release.json.*\napi .*\nrelease edit .*--draft=false --latest=true/);
   assert.deepEqual(JSON.parse(await readFile(join(run.dir, 'pentim-release.json'))),
     { version: '0.1.10', sha256: run.sha, bytes: 18, platforms: { 'darwin-aarch64': {
@@ -77,7 +79,7 @@ test('corrupt bytes and interrupted uploads cannot publish', async t => {
 });
 
 test('publishing an older tag keeps the newer release on the website', async t => {
-  const run = await fixture(t, { latest: 'v0.2.0' });
+  const run = await fixture(t, { latest: 'v0.2.0', lineEnding: '\n' });
   assert.equal(run.status, 0);
   assert.match(run.calls, /release edit .*--latest=false/);
 });

@@ -134,6 +134,12 @@ jobs:
         run: |
           if [[ -n "$RELEASE_TAG" ]]; then
             [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
-            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$RELEASE_TAG" -f sha="$GITHUB_SHA"
+            ref="refs/tags/$RELEASE_TAG"
+            existing=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$RELEASE_TAG" --jq ".[] | select(.ref == \"$ref\") | .object.sha")
+            if [[ -z "$existing" ]]; then
+              gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="$ref" -f sha="$GITHUB_SHA"
+            else
+              [[ "$existing" == "$GITHUB_SHA" ]]
+            fi
           fi
           bash scripts/publish-mac-release.sh "${RELEASE_TAG:-$GITHUB_REF_NAME}" "$RUNNER_TEMP/pentim-release"
