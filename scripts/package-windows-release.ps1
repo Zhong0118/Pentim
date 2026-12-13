@@ -20,4 +20,6 @@ $setup = Start-Process -FilePath $exe -ArgumentList '/S',"/D=$destination" -Pass
 if (!$setup.WaitForExit(120000) -or $setup.ExitCode -ne 0) { throw 'Silent installation failed' }
 $binary = Join-Path $destination 'pentim.exe'
 node tests/release/windows-smoke.mjs $binary
+if ($LASTEXITCODE) { throw 'Installed executable check failed' }
+powershell.exe -NoProfile -NonInteractive -File tests/release/windows-ui.ps1 -Binary $binary
 if ($LASTEXITCODE) { throw 'Installed app smoke test failed' }
